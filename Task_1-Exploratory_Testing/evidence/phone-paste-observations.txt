@@ -1,0 +1,13 @@
+Task 3.1, Stage A — Phone clipboard observations
+
+The test values are synthetic US examples. Client-side feedback does not establish
+server acceptance or a successful inquiry.
+
+- Empty Phone, paste 2025550123: displayed "+1 202 555 0123" immediately
+  and after blur. No visible error appeared. The country indicator changed
+  from Argentina to United States.
+- Empty Phone, paste +12025550123: displayed "+1 202 555 0123" immediately
+  and after blur. No visible error appeared; United States was selected.
+- Earlier mixed-character clipboard paste ABC123456789012345678901234567890
+  left the field empty; blur produced "This field is required". Typing the
+  same text removed ABC and retained 25 digits with an invalid-number error.

@@ -1,0 +1,32 @@
+Task 3.1, Stage A — DOM and accessibility-tree observations
+
+Method: inspect the public inquiry form in the Chromium-based browser's DOM and
+accessibility tree. Field values were synthetic; no form was submitted.
+These observations are not an actual screen-reader test.
+
+Last Name
+- The input has no associated label element, aria-label, or aria-labelledby.
+- Its placeholder is "Last". The placeholder-derived accessible name was
+  "Last" both when the input was empty and when it contained "Test".
+- The placeholder is no longer visible after a value is entered; the
+  computed accessible name did not disappear.
+- The first name input is labelled "Name*" and has the placeholder "First".
+
+Required state
+- Phone input: native required attribute absent; aria-required absent. The
+  surrounding div has a required attribute, which does not make the input
+  natively required.
+- Preferred Contact Method: the three native Phone, Text, and Email radio
+  inputs have no required or aria-required attribute. The group has no
+  aria-required attribute.
+- Privacy/Email Consent checkbox: native required and aria-required
+  attributes absent. SMS Opt-in is a separate, optional checkbox.
+- These are exposed-state observations; submission enforcement was not
+  exercised.
+
+Invalid Phone message
+- The visible error says "Please enter a valid phone number" and has no ID.
+- The Phone input has an empty aria-describedby attribute, no
+  aria-errormessage, and no aria-invalid.
+- The accessibility tree reports invalid as false. The visible message was
+  not programmatically associated with that input in this state.

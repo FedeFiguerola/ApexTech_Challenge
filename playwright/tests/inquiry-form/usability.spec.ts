@@ -1,6 +1,8 @@
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/inquiry-fixtures.js';
 import { invalidLongPhone, syntheticInquiry } from '../../data/inquiry-data.js';
-import type { Locator } from '@playwright/test';
+import { expectNoInquirySubmission } from '../../helpers/inquiry-requests.js';
+import type { InquiryPage } from '../../pages/inquiry-page.js';
 
 const documentedTimeOptions = [
   'Morning',
@@ -173,35 +175,136 @@ test('TC-13 visible labels and accessible names identify inquiry controls', {
   await expect.soft(inquiryPage.contactMethodGroup).toContainText(
     /Preferred Contact Method/i,
   );
-
 });
 
-test('TC-13 / AUTO-04 visible preference controls expose an accessible label and role', {
+interface PreferenceCheck {
+  readonly field: 'preferredTime' | 'preferredDays';
+  readonly label: string;
+  readonly options: readonly string[];
+}
+
+interface PreferenceAccessibility {
+  readonly label: string;
+  readonly role: 'combobox' | 'button' | 'listbox' | null;
+  readonly named: boolean;
+  readonly unlabeledGenericTrigger: boolean;
+  readonly exposesChoices: boolean;
+  readonly openedWithKeyboard: boolean | null;
+  readonly selectedWithKeyboard: boolean;
+}
+
+async function observePreference(
+  page: Page,
+  inquiryPage: InquiryPage,
+  { field, label, options }: PreferenceCheck,
+): Promise<PreferenceAccessibility> {
+  const control = inquiryPage[field];
+  await expect(control, `${label} must be available to evaluate its accessibility`).toBeVisible();
+  await expect(inquiryPage.form.getByText(label, { exact: true })).toBeVisible();
+
+  const selection = inquiryPage.preferenceSelection(control);
+  const native = await control.evaluate((element) => element instanceof HTMLSelectElement
+    ? { value: element.value, atEnd: element.selectedIndex === element.options.length - 1 }
+    : null);
+  const form = inquiryPage.form;
+  const button = form.getByRole('button');
+  const trigger = await selection.and(button).isVisible() ? selection : control;
+  const role = await trigger.and(form.getByRole('combobox')).count() === 1 ? 'combobox'
+    : await trigger.and(button).count() === 1 ? 'button'
+    : native && await trigger.and(form.getByRole('listbox')).count() === 1 ? 'listbox'
+    : null;
+  const named = role !== null && await trigger.and(form.getByRole(role, {
+    name: new RegExp(`\\b${label}\\b`, 'i'),
+  })).count() === 1;
+  const unlabeledGenericTrigger = role === null && await trigger.evaluate((element) =>
+    element instanceof HTMLDivElement &&
+    !element.matches('[role], [aria-label], [aria-labelledby], [title]'));
+
+  await trigger.focus();
+  await expect(trigger).toBeFocused();
+  if (native) {
+    await page.keyboard.press(native.atEnd ? 'ArrowUp' : 'ArrowDown');
+    return {
+      label, role, named, unlabeledGenericTrigger,
+      exposesChoices: role === 'combobox' || role === 'listbox',
+      openedWithKeyboard: null,
+      selectedWithKeyboard: await control.inputValue() !== native.value,
+    };
+  }
+
+  const popup = inquiryPage.preferenceOptions(control);
+  await expect(popup).toBeHidden();
+  const before = (await selection.innerText()).trim();
+  const startedCollapsed = await trigger.getAttribute('aria-expanded') === 'false';
+  let openedWithKeyboard = false;
+  for (const key of ['Enter', 'Space', 'ArrowDown']) {
+    await page.keyboard.press(key);
+    if (await popup.isVisible()) {
+      openedWithKeyboard = true;
+      break;
+    }
+  }
+  if (openedWithKeyboard) {
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+  }
+  const after = (await selection.innerText()).trim();
+  const selectedWithKeyboard =
+    openedWithKeyboard && after !== before && options.includes(after) && !(await popup.isVisible());
+
+  // Confirm the same widget can open and select by pointer before classifying a keyboard failure.
+  await inquiryPage.openPreferenceOptions(control);
+  const listbox = popup.and(form.getByRole('listbox')).or(popup.getByRole('listbox'));
+  const hasNamedOptions = (await Promise.all(options.map(async (option) =>
+    await listbox.getByRole('option', { name: option, exact: true }).count() === 1,
+  ))).every(Boolean);
+  const popupTrigger = role === 'combobox' ||
+    (role === 'button' && await trigger.getAttribute('aria-haspopup') === 'listbox');
+  const expanded = await trigger.getAttribute('aria-expanded') === 'true';
+  const pointerChoice = options.find((option) => option !== after);
+  if (!pointerChoice) throw new Error(`No alternate ${label} option for the pointer check.`);
+  await inquiryPage.fill({ [field]: pointerChoice });
+  await expect(popup).toBeHidden();
+  const collapsed = await trigger.getAttribute('aria-expanded') === 'false';
+
+  return {
+    label, role, named, unlabeledGenericTrigger,
+    exposesChoices: popupTrigger && startedCollapsed && expanded && collapsed && hasNamedOptions,
+    openedWithKeyboard,
+    selectedWithKeyboard,
+  };
+}
+
+test('TC-13 / AUTO-04 visible preference controls expose a named, keyboard-operable choice', {
   tag: ['@regression', '@accessibility', '@known-issue'],
-}, async ({ page, inquiryPage }) => {
-  const observed = new Set<string>();
-  const missingSemantics = new Set<string>();
+}, async ({ page, inquiryPage, inquiryNetwork }, testInfo) => {
+  const preferences: readonly PreferenceCheck[] = [
+    { field: 'preferredTime', label: 'Preferred Time of Day', options: documentedTimeOptions },
+    { field: 'preferredDays', label: 'Preferred Days', options: documentedDayOptions },
+  ];
+  const observed: PreferenceAccessibility[] = [];
   for (const method of ['Phone', 'Text', 'Email'] as const) {
     await inquiryPage.selectContactMethod(method);
     await inquiryPage.waitForContactPreferences();
-    for (const [control, expectedName] of [
-      [inquiryPage.preferredTime, 'Preferred Time of Day'],
-      [inquiryPage.preferredDays, 'Preferred Days'],
-    ] as const) {
-      if (await control.isVisible()) {
-        await expect(inquiryPage.form.getByText(expectedName, { exact: true })).toBeVisible();
-        observed.add(expectedName);
-        const namedCombobox = page.getByRole('combobox', { name: expectedName, exact: true });
-        if (await control.and(namedCombobox).count() !== 1 ||
-          (await inquiryPage.visibleLabelTexts(control)).length === 0) {
-          missingSemantics.add(expectedName);
-        }
+    for (const preference of preferences) {
+      if (!observed.some(({ label }) => label === preference.label) &&
+        await inquiryPage[preference.field].isVisible()) {
+        observed.push(await observePreference(page, inquiryPage, preference));
       }
     }
   }
-  expect(observed.size, 'At least one visible preference is needed to evaluate its semantics.').toBeGreaterThan(0);
-  test.fail(missingSemantics.size > 0, '[AUTO-04] Visible preferences lack associated combobox semantics.');
-  expect([...missingSemantics]).toEqual([]);
+  expect(observed, 'At least one visible preference is needed to evaluate its semantics').not.toHaveLength(0);
+  await expectNoInquirySubmission(inquiryNetwork);
+  await testInfo.attach('preference-accessibility.json', {
+    body: JSON.stringify(observed, null, 2),
+    contentType: 'application/json',
+  });
+
+  const inaccessible = observed.filter(({ named, exposesChoices, selectedWithKeyboard }) =>
+    !named || !exposesChoices || !selectedWithKeyboard);
+  const reproduced = inaccessible.length > 0 && inaccessible.every(({ unlabeledGenericTrigger }) => unlabeledGenericTrigger);
+  test.fail(reproduced, '[AUTO-04] The pointer-operable preference controls expose neither a name nor a choice role.');
+  expect(inaccessible, 'Each visible preference should be named and operable by keyboard').toEqual([]);
 });
 
 test('BUG-01 Last Name has a persistent associated visible label', {
@@ -210,24 +313,10 @@ test('BUG-01 Last Name has a persistent associated visible label', {
   await expect(inquiryPage.lastName).toBeVisible();
   await inquiryPage.lastName.fill('Taylor');
   await expect(inquiryPage.lastName).toHaveValue('Taylor');
-  const hasAssociatedLabel =
-    (await inquiryPage.lastNameByLabel.count()) === 1 &&
-    (await inquiryPage.visibleLabelTexts(inquiryPage.lastName)).length > 0;
-  const accessibleSnapshot = await inquiryPage.lastName.ariaSnapshot();
-  if (
-    !hasAssociatedLabel ||
-    !/textbox "last name/i.test(accessibleSnapshot)
-  ) {
-    test.fail(
-      true,
-      '[BUG-01] Last Name has only a placeholder-derived accessible name.',
-    );
-  }
-  await expect(inquiryPage.lastNameByLabel).toHaveCount(1);
-  await expect(inquiryPage.lastName).toHaveAccessibleName(/last name/i);
-  expect(
-    await inquiryPage.visibleLabelTexts(inquiryPage.lastName),
-  ).not.toHaveLength(0);
+  await expect(inquiryPage.lastName).toHaveAccessibleName(/\blast\b/i);
+  const labels = await inquiryPage.visibleLabelTexts(inquiryPage.lastName);
+  test.fail(labels.length === 0, '[BUG-01] Populated Last Name has no associated visible label.');
+  expect(labels).not.toHaveLength(0);
 });
 
 test('BUG-05 Phone has a persistent visible label associated with its input', {

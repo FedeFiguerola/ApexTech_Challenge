@@ -24,7 +24,6 @@ export class InquiryPage {
   readonly form: Locator;
   readonly firstName: Locator;
   readonly lastName: Locator;
-  readonly lastNameByLabel: Locator;
   readonly email: Locator;
   readonly postalCode: Locator;
   readonly phone: Locator;
@@ -47,8 +46,7 @@ export class InquiryPage {
   constructor(private readonly page: Page) {
     this.form = page.locator('#pardot-short-form');
     this.firstName = page.getByLabel('Name*', { exact: true });
-    this.lastNameByLabel = page.getByLabel(/last name/i);
-    this.lastName = this.lastNameByLabel.or(page.getByPlaceholder('Last', { exact: true }));
+    this.lastName = page.getByLabel(/last name/i).or(page.getByPlaceholder('Last', { exact: true }));
     this.email = page.getByRole('textbox', { name: /email/i });
     this.postalCode = page.getByRole('textbox', { name: /postal|zip/i });
     this.phone = page.getByRole('textbox', { name: /phone/i });
@@ -333,6 +331,18 @@ export class InquiryPage {
     return includeHidden ? messages : messages.filter({ visible: true });
   }
 
+  requiredFieldFeedback(field: InquiryField): Locator {
+    const message = field === 'contactMethod'
+      ? /\brequired\b|(?:select|choose).*contact method/i
+      : /\brequired\b/i;
+    const control = this.controlFor(field);
+    const targets = field === 'contactMethod' ? control.or(control.getByRole('radio')) : control;
+    const invalid = targets.and(this.form.locator('[aria-invalid="true"]'));
+    return this.validationMessages(field).filter({ hasText: message })
+      .or(invalid)
+      .filter({ visible: true });
+  }
+
   async fieldIsInvalid(field: InquiryField): Promise<boolean> {
     const container = this.fieldContainer(field);
     const invalid = await container.getAttribute('data-invalid');
@@ -459,11 +469,26 @@ export class InquiryPage {
       return (await control.locator('option:not([value=""])').allTextContents()).map((label) => label.trim());
     }
 
-    await this.openPreferenceOptions(control);
-    const labels = await control.locator('.items > div').allTextContents();
-    await control.locator('.selected').click();
-    await expect(control.locator('.items')).toBeHidden();
+    const options = await this.openPreferenceOptions(control);
+    const labels = await options.locator(':scope > div').allTextContents();
+    await this.preferenceSelection(control).click();
+    await expect(options).toBeHidden();
     return labels.map((label) => label.trim());
+  }
+
+  preferenceOptions(control: Locator): Locator {
+    return control.locator('.items');
+  }
+
+  preferenceSelection(control: Locator): Locator {
+    return control.locator('.selected');
+  }
+
+  async openPreferenceOptions(control: Locator): Promise<Locator> {
+    const list = this.preferenceOptions(control);
+    if (!(await list.isVisible())) await this.preferenceSelection(control).click();
+    await expect(list).toBeVisible();
+    return list;
   }
 
   renderedValue(value: string): Locator {
@@ -526,9 +551,9 @@ export class InquiryPage {
       return;
     }
 
-    await this.openPreferenceOptions(control);
-    await control.locator('.items').getByText(value, { exact: true }).click();
-    await expect(control.locator('.selected')).toHaveText(value);
+    const options = await this.openPreferenceOptions(control);
+    await options.getByText(value, { exact: true }).click();
+    await expect(this.preferenceSelection(control)).toHaveText(value);
   }
 
   private preferenceControl(label: string): Locator {
@@ -536,11 +561,5 @@ export class InquiryPage {
       .filter({ has: this.page.getByText(label, { exact: true }) })
       .locator('.custom-select');
     return this.page.getByRole('combobox', { name: label, exact: true }).or(customControl);
-  }
-
-  private async openPreferenceOptions(control: Locator): Promise<void> {
-    const list = control.locator('.items');
-    if (!(await list.isVisible())) await control.locator('.selected').click();
-    await expect(list).toBeVisible();
   }
 }

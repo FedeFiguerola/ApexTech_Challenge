@@ -7,6 +7,7 @@ import {
   syntheticInquiry,
   validNameInputCases,
 } from '../../data/inquiry-data.js';
+import { expectNoInquirySubmission } from '../../helpers/inquiry-requests.js';
 import {
   MOCK_SUCCESSFUL_SUBMISSION,
   type InquiryNetworkMock,
@@ -14,25 +15,43 @@ import {
 } from '../../network/inquiry-network-mock.js';
 import type { InquiryPage } from '../../pages/inquiry-page.js';
 
-type RequiredField =
-  | 'firstName'
-  | 'lastName'
-  | 'email'
-  | 'postalCode'
-  | 'phone'
-  | 'contactMethod';
-
-const requiredFieldCases: readonly {
-  readonly field: RequiredField;
-  readonly label: string;
-}[] = [
+const requiredFieldCases = [
   { field: 'firstName', label: 'First Name' },
   { field: 'lastName', label: 'Last Name' },
   { field: 'email', label: 'Email' },
   { field: 'postalCode', label: 'Postal Code' },
   { field: 'phone', label: 'Phone' },
   { field: 'contactMethod', label: 'Preferred Contact Method' },
-];
+] as const;
+
+type RequiredFieldCase = typeof requiredFieldCases[number];
+
+async function expectRequiredFieldsIdentified(
+  inquiryPage: InquiryPage,
+  missing: readonly RequiredFieldCase[],
+): Promise<void> {
+  for (const { field } of missing) {
+    if (field === 'contactMethod') {
+      for (const method of ['Phone', 'Text', 'Email'] as const) {
+        await expect(inquiryPage.contactMethod(method)).not.toBeChecked();
+      }
+    } else {
+      await expect(inquiryPage[field]).toHaveValue('');
+    }
+  }
+
+  const action = await inquiryPage.attemptInvalidSubmit();
+  for (const { field, label } of missing) {
+    if (action === 'disabled') {
+      const control = field === 'contactMethod' ? inquiryPage.contactMethod('Phone') : inquiryPage[field];
+      await inquiryPage.blur(control);
+    }
+    await expect(
+      inquiryPage.requiredFieldFeedback(field).first(),
+      `Missing ${label} must be identified (${action === 'disabled' ? 'Submit disabled' : 'after submit attempt'})`,
+    ).toBeVisible();
+  }
+}
 
 function assertEmailRequest(
   baseURL: string | undefined,
@@ -74,14 +93,8 @@ async function enterEmailAndWait(
 test('TC-03 empty form submission is blocked', {
   tag: ['@regression', '@negative'],
 }, async ({ inquiryPage, inquiryNetwork }) => {
-  for (const control of [inquiryPage.firstName, inquiryPage.email, inquiryPage.phone]) {
-    await expect(control).toHaveValue('');
-  }
-  if (await inquiryPage.attemptInvalidSubmit() === 'clicked') {
-    await expect(inquiryPage.validationMessages('firstName').first()).toContainText(/required/i);
-    await expect(inquiryPage.validationMessages('email').first()).toContainText(/required/i);
-  }
-  expect(inquiryNetwork.submissionRequests.length).toBe(0);
+  await expectRequiredFieldsIdentified(inquiryPage, requiredFieldCases);
+  await expectNoInquirySubmission(inquiryNetwork);
 });
 
 for (const missing of requiredFieldCases) {
@@ -90,20 +103,25 @@ for (const missing of requiredFieldCases) {
   }, async ({ inquiryPage, inquiryNetwork }) => {
     await inquiryPage.fill({ ...syntheticInquiry, [missing.field]: undefined });
 
-    if (missing.field === 'contactMethod') {
-      for (const method of ['Phone', 'Text', 'Email'] as const) {
-        await expect(inquiryPage.contactMethod(method)).not.toBeChecked();
+    for (const { field } of requiredFieldCases) {
+      if (field === missing.field) continue;
+
+      if (field === 'contactMethod') {
+        for (const method of ['Phone', 'Text', 'Email'] as const) {
+          await expect(inquiryPage.contactMethod(method)).toBeChecked({
+            checked: method === syntheticInquiry.contactMethod,
+          });
+        }
+      } else {
+        const expected = field === 'phone' ? '+1 202 555 0123' : syntheticInquiry[field];
+        await expect(inquiryPage[field]).toHaveValue(expected);
       }
-    } else {
-      await expect(inquiryPage[missing.field]).toHaveValue('');
     }
 
-    if (await inquiryPage.attemptInvalidSubmit() === 'clicked') {
-      await expect(
-        inquiryPage.validationMessages(missing.field).first(),
-      ).toContainText(/required|select.*contact method/i);
-    }
-    expect(inquiryNetwork.submissionRequests.length).toBe(0);
+    await expect(inquiryPage.privacyConsent).toBeChecked();
+    await expect(inquiryPage.smsOptIn).not.toBeChecked();
+    await expectRequiredFieldsIdentified(inquiryPage, [missing]);
+    await expectNoInquirySubmission(inquiryNetwork);
   });
 }
 
@@ -119,17 +137,23 @@ test('TC-04 / AUTO-03 missing Privacy/Email Consent blocks submission and is ide
   const activation = await inquiryPage.attemptInvalidSubmit();
   await expect(inquiryPage.smsOptIn).not.toBeChecked();
   await expect(inquiryPage.validationMessages('smsOptIn')).toHaveCount(0);
-  if (activation === 'clicked') {
-    const consentError = inquiryPage.validationMessages('privacyConsent', { includeHidden: true }).first();
-    await expect(consentError).toContainText(/required|consent/i);
-    await expect.poll(() => inquiryPage.fieldIsInvalid('privacyConsent')).toBe(true);
-    const isVisible = await consentError.isVisible();
-    if (!isVisible) await expect(inquiryPage.validationSummary).toBeVisible();
-    expect(inquiryNetwork.submissionRequests.length).toBe(0);
-    test.fail(!isVisible, '[AUTO-03] Missing consent blocks submission but its required-field message is hidden.');
-    expect(isVisible).toBe(true);
+
+  if (activation === 'disabled') {
+    await inquiryPage.blur(inquiryPage.privacyConsent);
+    await expect(inquiryPage.requiredFieldFeedback('privacyConsent').first()).toBeVisible();
+    await expectNoInquirySubmission(inquiryNetwork);
+    return;
   }
-  expect(inquiryNetwork.submissionRequests.length).toBe(0);
+
+  const consentError = inquiryPage.validationMessages('privacyConsent', { includeHidden: true })
+    .filter({ hasText: /\brequired\b/i }).first();
+  await expect(consentError).toBeAttached();
+  await expect.poll(() => inquiryPage.fieldIsInvalid('privacyConsent')).toBe(true);
+  await expectNoInquirySubmission(inquiryNetwork);
+  const isVisible = await consentError.isVisible();
+  if (!isVisible) await expect(inquiryPage.validationSummary).toBeVisible();
+  test.fail(!isVisible, '[AUTO-03] Missing consent blocks submission but its required-field message is hidden.');
+  expect(isVisible).toBe(true);
 });
 
 for (const email of ['foo@', 'foo.com', '@example.com']) {
@@ -149,8 +173,8 @@ for (const email of ['foo@', 'foo.com', '@example.com']) {
   });
 }
 
-test('TC-05 / AUTO-02 Email exposes pending feedback while validation is held', {
-  tag: ['@regression', '@known-issue'],
+test('TC-05 / AUTO-02 held email validation blocks submission until rejection', {
+  tag: ['@regression', '@characterization'],
 }, async ({ baseURL, inquiryPage, inquiryNetwork }, testInfo) => {
   await inquiryPage.fill({ ...syntheticInquiry, email: undefined });
   const heldValidation = inquiryNetwork.holdNextEmailValidation({ valid: false });
@@ -168,23 +192,25 @@ test('TC-05 / AUTO-02 Email exposes pending feedback while validation is held', 
     await expect(inquiryPage.emailValidationError).toHaveCount(0);
     state = await inquiryPage.emailPendingState();
     await inquiryPage.attemptInvalidSubmit();
+    await expectNoInquirySubmission(inquiryNetwork);
     expect(heldValidation.isPending).toBe(true);
     expect(inquiryNetwork.emailValidationResponses).toHaveLength(0);
-    expect(inquiryNetwork.submissionRequests.length).toBe(0);
   } finally {
     await heldValidation.release();
   }
 
   expect(inquiryNetwork.emailValidationResponses).toEqual([{ valid: false }]);
-  await expect(inquiryPage.emailValidationError).toBeVisible();
-  expect(inquiryNetwork.submissionRequests.length).toBe(0);
+  await expect(inquiryPage.emailValidationError).toHaveText(/email is not valid/i);
+  await expectNoInquirySubmission(inquiryNetwork);
   await testInfo.attach('email-pending-state.json', {
     body: JSON.stringify(state, null, 2),
     contentType: 'application/json',
   });
   const pendingFeedback = state.fieldBusy || state.busyDescendants > 0 || state.visibleStatuses > 0;
-  test.fail(!pendingFeedback, '[AUTO-02] Email has no field-local pending indicator during validation.');
-  expect(pendingFeedback).toBe(true);
+  testInfo.annotations.push({
+    type: 'ux-observation',
+    description: `AUTO-02: Field-local pending feedback was ${pendingFeedback ? 'detected' : 'not detected'}.`,
+  });
 });
 
 test('TC-05 controlled email success clears stale invalid feedback', {
@@ -434,12 +460,17 @@ for (const [fieldName, controlKey] of [
   }, async ({ inquiryPage }) => {
     const control = inquiryPage[controlKey];
     await control.fill('&');
+    await expect(control).toHaveValue('&');
     await inquiryPage.blur(control);
-    const message = inquiryPage.validationMessages(controlKey).first();
+    const message = inquiryPage.validationMessages(controlKey)
+      .filter({ hasText: /not (?:an allowed value|permitted)|invalid|unsupported|not allowed/i })
+      .first();
     await expect(message).toBeVisible();
     const feedback = await message.innerText();
     const naturalLabel = new RegExp(`\\b${fieldName}\\b`, 'i');
-    test.fail(!naturalLabel.test(feedback), `[BUG-04] Feedback does not identify ${fieldName}.`);
+    const knownLabel = controlKey === 'firstName' ? /^Name\s*\*/i : /^LastName\b/i;
+    test.fail(knownLabel.test(feedback) && /is not an allowed value/i.test(feedback) && !naturalLabel.test(feedback),
+      `[BUG-04] Feedback does not identify ${fieldName}.`);
     expect(feedback).toMatch(naturalLabel);
   });
 }

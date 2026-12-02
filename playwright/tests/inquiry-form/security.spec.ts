@@ -1,6 +1,7 @@
 import { errors } from '@playwright/test';
 import { expect, test } from '../../fixtures/inquiry-fixtures.js';
 import { syntheticInquiry, type NameField } from '../../data/inquiry-data.js';
+import { expectNoInquirySubmission, submittedFields } from '../../helpers/inquiry-requests.js';
 import {
   MOCK_SUCCESSFUL_SUBMISSION,
   type InquiryNetworkMock,
@@ -39,6 +40,10 @@ async function verifyRenderedOutput(
     .not.toBe('pending');
 
   if (inquiryNetwork.submissionRequests.length === 0) {
+    await expect(inquiryPage.validationMessages(field).first()).toBeVisible();
+    await expect.poll(() => inquiryPage.fieldIsInvalid(field)).toBe(true);
+    await expect(marker).toHaveCount(0);
+    await expectNoInquirySubmission(inquiryNetwork);
     testInfo.annotations.push({
       type: 'xss-not-verifiable-validation-blocked',
       description: `${field}: client-side validation prevented the supplied value from reaching a rendered-output surface.`,
@@ -47,10 +52,9 @@ async function verifyRenderedOutput(
   }
 
   expect(inquiryNetwork.submissionRequests.length).toBe(1);
-  const captured = inquiryNetwork.submissionRequests[0];
-  if (!captured.body) throw new Error(captured.parseError ?? 'Missing captured inquiry body.');
+  const fields = submittedFields(inquiryNetwork.submissionRequests[0], inquiryURL);
   const submittedName = field === 'firstName' ? 'FirstName' : 'LastName';
-  expect(new URLSearchParams(captured.body.values).get(submittedName)).toBe(MARKUP_PROBE);
+  expect(fields.get(submittedName)).toBe(MARKUP_PROBE);
   await expect
     .poll(() => inquiryNetwork.completedSubmissionResponses)
     .toBe(1);

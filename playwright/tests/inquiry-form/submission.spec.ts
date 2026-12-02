@@ -2,34 +2,15 @@ import { setTimeout as observeFor } from 'node:timers/promises';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/inquiry-fixtures.js';
 import { syntheticInquiry } from '../../data/inquiry-data.js';
+import { submittedFields } from '../../helpers/inquiry-requests.js';
 import type { InquiryPage } from '../../pages/inquiry-page.js';
 import {
   MOCK_SUCCESSFUL_SUBMISSION,
-  type CapturedInquiryRequest,
   type InquiryNetworkMock,
 } from '../../network/inquiry-network-mock.js';
 
 const DUPLICATE_REQUEST_OBSERVATION_MS = 500;
 const AUTOMATIC_RETRY_OBSERVATION_MS = 1_000;
-
-function submittedFields(request: CapturedInquiryRequest, inquiryURL: string): URLSearchParams {
-  if (request.parseError || !request.body) {
-    throw new Error(
-      `Could not parse the intercepted inquiry request: ${request.parseError ?? 'missing body'}`,
-    );
-  }
-  if (
-    request.body.form !== 'SHORT_FORM' ||
-    typeof request.body.values !== 'string'
-  ) {
-    throw new Error('Inquiry request did not match the observed JSON envelope.');
-  }
-
-  expect(request.method).toBe('POST');
-  expect(request.url).toBe(new URL('/submit-form/', inquiryURL).href);
-  expect(request.contentType).toBe('application/x-www-form-urlencoded');
-  return new URLSearchParams(request.body.values);
-}
 
 async function fillValidInquiry(inquiryPage: InquiryPage, smsOptIn = false): Promise<string> {
   await inquiryPage.fill({ ...syntheticInquiry, smsOptIn });

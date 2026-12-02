@@ -1,0 +1,984 @@
+{
+  "info": {
+    "_postman_id": "63dad205-d65d-4346-8fc5-0f2bd936a6e5",
+    "name": "ApexTech - Inquiry API",
+    "description": "Manual staging evidence: POST /submit-form/ with application/x-www-form-urlencoded and a raw SHORT_FORM JSON envelope containing URL-encoded values. HTTP 200 returned application/json with a numeric data.id. No captured personal data, IDs, cookies, or tracking values are replayed. Live traffic is disabled by default; API-07 must run alone for ten iterations. API-08 asserts the API-01 response without another POST. In Postman, import both files, select the locked ApexTech environment, and open a request. Each request owns both scripts. The Body tab shows the POST envelope; the pre-request script populates its encoded values. For authorized staging use, enable only the needed live switch and configure an approved QA mailbox for POSTs. See the request description and Postman Console for blocked requests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "30175491"
+  },
+  "item": [
+    {
+      "name": "Baseline Submission",
+      "item": [
+        {
+          "name": "API-01 - Submit valid inquiry (includes API-08 contract)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  if (pm.request.method !== 'POST') throw new Error('API-01 must use POST. Restore the imported request.');",
+                  "  const baseUrl = pm.environment.get('baseUrl');",
+                  "  if (typeof baseUrl !== 'string' || !baseUrl.trim()) {",
+                  "    throw new Error('Select the imported ApexTech environment and set its baseUrl.');",
+                  "  }",
+                  "  const loopbackPort = /^http:\\/\\/127\\.0\\.0\\.1:([1-9]\\d{0,4})$/.exec(baseUrl);",
+                  "  const local = loopbackPort !== null && Number(loopbackPort[1]) <= 65535;",
+                  "  const httpsOrigin = /^https:\\/\\/[a-z0-9]+(?:[.-][a-z0-9]+)*\\.[a-z0-9]+$/.test(baseUrl);",
+                  "  if (baseUrl !== baseUrl.trim() || (!local && !httpsOrigin)) {",
+                  "    throw new Error('Set baseUrl to an approved HTTPS origin without a trailing slash, path, query, or fragment. For offline tests use http://127.0.0.1:<port>.');",
+                  "  }",
+                  "  if (pm.variables.replaceIn(pm.request.url.toString()) !== baseUrl + '/submit-form/') {",
+                  "    throw new Error('Use {{baseUrl}}/submit-form/ and remove any data or local override of baseUrl.');",
+                  "  }",
+                  "",
+                  "  const iterations = pm.info.iterationCount ?? 0;",
+                  "  if (iterations !== 0 && iterations !== 1) {",
+                  "    throw new Error('Use Send or run this request with one iteration. Only the Performance folder supports ten iterations.');",
+                  "  }",
+                  "  if (!local && pm.environment.get('allowLiveWrites') !== 'true') {",
+                  "    throw new Error('Live POSTs are disabled. Set allowLiveWrites=true only for an authorized test submission.');",
+                  "  }",
+                  "  if (!local && baseUrl !== 'https://public-site.stage.exclusiveresorts.com' && pm.environment.get('allowProductionWrites') !== 'true') {",
+                  "    throw new Error('Non-staging POSTs also require allowProductionWrites=true for the approved origin.');",
+                  "  }",
+                  "  if (!pm.environment.has('encodedInquiryValues')) {",
+                  "    throw new Error('Reimport the current ApexTech environment. encodedInquiryValues is missing.');",
+                  "  }",
+                  "  const input = (key) => {",
+                  "    const value = String(pm.environment.get(key) ?? '').trim();",
+                  "    if (!value) throw new Error('Set the synthetic ' + key + ' value in the selected environment.');",
+                  "    return value;",
+                  "  };",
+                  "  const email = input('email');",
+                  "  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || (!local && /@example\\.(?:test|com|net|org)$/i.test(email))) {",
+                  "    throw new Error('Set email to a valid, approved QA mailbox before a live POST. The example.test placeholder is for offline use only.');",
+                  "  }",
+                  "",
+                  "  const fields = {",
+                  "    Email: email, Phone: input('phone'), FirstName: input('firstName'),",
+                  "    LastName: input('lastName'), ZIP: input('postalCode'), termsAgreement: 'true',",
+                  "    FBID: '', GCLID: '', msclkid: '', C_SFDCLastCampaignID: '',",
+                  "    C_Page_URL: baseUrl + '/inquire/', smsOptIn: '', preferredTime: 'Morning',",
+                  "    preferredDays: 'Monday-Friday', preferredContactType: 'Phone',",
+                  "    Braze_Campaign_ID: '', Referrer_URL: '',",
+                  "  };",
+                  "",
+                  "  // Postman's raw JSON body resolves this one request-local string at send time.",
+                  "  const encode = (value) => encodeURIComponent(value).replace(/%20/g, '+')",
+                  "    .replace(/[!'()~]/g, (character) => '%' + character.charCodeAt(0).toString(16).toUpperCase());",
+                  "  const values = Object.entries(fields).map(([key, value]) => encode(key) + '=' + encode(value)).join('&');",
+                  "  pm.variables.set('encodedInquiryValues', values);",
+                  "  pm.request.headers.upsert({ key: 'Content-Type', value: 'application/x-www-form-urlencoded' });",
+                  "} catch (error) {",
+                  "  console.error('API-01: ' + error.message);",
+                  "  pm.test('API-01 safety/configuration gate', () => { throw error; });",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const mediaType = (pm.response.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();",
+                  "const isJson = mediaType === 'application/json' || /^application\\/[^/]+\\+json$/.test(mediaType);",
+                  "const body = pm.response.text();",
+                  "let parsed;",
+                  "if (isJson) {",
+                  "  try { parsed = JSON.parse(body); } catch { /* The response assertions report a parse failure. */ }",
+                  "}",
+                  "",
+                  "pm.test('API-01 returns HTTP 200', () => pm.expect(pm.response.code).to.equal(200));",
+                  "pm.test('API-01 returns an application/json body', () => {",
+                  "  pm.expect(mediaType).to.equal('application/json');",
+                  "  pm.expect(parsed !== undefined, 'Response could not be parsed as JSON').to.equal(true);",
+                  "});",
+                  "pm.test('API-08 response contains a numeric data.id', () => {",
+                  "  pm.expect(parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) &&",
+                  "    parsed.data !== null && typeof parsed.data === 'object' && !Array.isArray(parsed.data) &&",
+                  "    Number.isFinite(parsed.data.id), 'Expected a JSON object with data.id as a finite number').to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"form\": \"SHORT_FORM\",\n  \"values\": \"{{encodedInquiryValues}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/submit-form/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "submit-form",
+                ""
+              ]
+            },
+            "description": "Select the imported ApexTech environment and use Send for one authorized request. Live POSTs require allowLiveWrites=true and an approved QA mailbox. Sends the captured SHORT_FORM envelope. API-08 checks the same response without a second POST."
+          },
+          "response": []
+        }
+      ],
+      "description": "API-01 is the only success baseline. API-08 validates that same response instead of sending a second inquiry."
+    },
+    {
+      "name": "Server-side Validation",
+      "item": [
+        {
+          "name": "API-02 - Omit required First Name",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  if (pm.request.method !== 'POST') throw new Error('API-02 must use POST. Restore the imported request.');",
+                  "  const baseUrl = pm.environment.get('baseUrl');",
+                  "  if (typeof baseUrl !== 'string' || !baseUrl.trim()) {",
+                  "    throw new Error('Select the imported ApexTech environment and set its baseUrl.');",
+                  "  }",
+                  "  const loopbackPort = /^http:\\/\\/127\\.0\\.0\\.1:([1-9]\\d{0,4})$/.exec(baseUrl);",
+                  "  const local = loopbackPort !== null && Number(loopbackPort[1]) <= 65535;",
+                  "  const httpsOrigin = /^https:\\/\\/[a-z0-9]+(?:[.-][a-z0-9]+)*\\.[a-z0-9]+$/.test(baseUrl);",
+                  "  if (baseUrl !== baseUrl.trim() || (!local && !httpsOrigin)) {",
+                  "    throw new Error('Set baseUrl to an approved HTTPS origin without a trailing slash, path, query, or fragment. For offline tests use http://127.0.0.1:<port>.');",
+                  "  }",
+                  "  if (pm.variables.replaceIn(pm.request.url.toString()) !== baseUrl + '/submit-form/') {",
+                  "    throw new Error('Use {{baseUrl}}/submit-form/ and remove any data or local override of baseUrl.');",
+                  "  }",
+                  "",
+                  "  const iterations = pm.info.iterationCount ?? 0;",
+                  "  if (iterations !== 0 && iterations !== 1) {",
+                  "    throw new Error('Use Send or run this request with one iteration. Only the Performance folder supports ten iterations.');",
+                  "  }",
+                  "  if (!local && pm.environment.get('allowLiveWrites') !== 'true') {",
+                  "    throw new Error('Live POSTs are disabled. Set allowLiveWrites=true only for an authorized test submission.');",
+                  "  }",
+                  "  if (!local && baseUrl !== 'https://public-site.stage.exclusiveresorts.com' && pm.environment.get('allowProductionWrites') !== 'true') {",
+                  "    throw new Error('Non-staging POSTs also require allowProductionWrites=true for the approved origin.');",
+                  "  }",
+                  "  if (!pm.environment.has('encodedInquiryValues')) {",
+                  "    throw new Error('Reimport the current ApexTech environment. encodedInquiryValues is missing.');",
+                  "  }",
+                  "  const input = (key) => {",
+                  "    const value = String(pm.environment.get(key) ?? '').trim();",
+                  "    if (!value) throw new Error('Set the synthetic ' + key + ' value in the selected environment.');",
+                  "    return value;",
+                  "  };",
+                  "  const email = input('email');",
+                  "  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || (!local && /@example\\.(?:test|com|net|org)$/i.test(email))) {",
+                  "    throw new Error('Set email to a valid, approved QA mailbox before a live POST. The example.test placeholder is for offline use only.');",
+                  "  }",
+                  "",
+                  "  const fields = {",
+                  "    Email: email, Phone: input('phone'), FirstName: input('firstName'),",
+                  "    LastName: input('lastName'), ZIP: input('postalCode'), termsAgreement: 'true',",
+                  "    FBID: '', GCLID: '', msclkid: '', C_SFDCLastCampaignID: '',",
+                  "    C_Page_URL: baseUrl + '/inquire/', smsOptIn: '', preferredTime: 'Morning',",
+                  "    preferredDays: 'Monday-Friday', preferredContactType: 'Phone',",
+                  "    Braze_Campaign_ID: '', Referrer_URL: '',",
+                  "  };",
+                  "  delete fields.FirstName;",
+                  "",
+                  "  // Postman's raw JSON body resolves this one request-local string at send time.",
+                  "  const encode = (value) => encodeURIComponent(value).replace(/%20/g, '+')",
+                  "    .replace(/[!'()~]/g, (character) => '%' + character.charCodeAt(0).toString(16).toUpperCase());",
+                  "  const values = Object.entries(fields).map(([key, value]) => encode(key) + '=' + encode(value)).join('&');",
+                  "  pm.variables.set('encodedInquiryValues', values);",
+                  "  pm.request.headers.upsert({ key: 'Content-Type', value: 'application/x-www-form-urlencoded' });",
+                  "} catch (error) {",
+                  "  console.error('API-02: ' + error.message);",
+                  "  pm.test('API-02 safety/configuration gate', () => { throw error; });",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const mediaType = (pm.response.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();",
+                  "const isJson = mediaType === 'application/json' || /^application\\/[^/]+\\+json$/.test(mediaType);",
+                  "const body = pm.response.text();",
+                  "let parsed;",
+                  "if (isJson) {",
+                  "  try { parsed = JSON.parse(body); } catch { /* The response assertions report a parse failure. */ }",
+                  "}",
+                  "",
+                  "function describesFieldIssue(value, field, reason) {",
+                  "  if (typeof value === 'string') return field.test(value) && reason.test(value);",
+                  "  if (Array.isArray(value)) return value.some((entry) => describesFieldIssue(entry, field, reason));",
+                  "  if (value === null || typeof value !== 'object') return false;",
+                  "  const entries = Object.entries(value);",
+                  "  const direct = entries.map(([, detail]) => detail).filter((detail) => typeof detail === 'string').join(' ');",
+                  "  const givesReason = (detail) => typeof detail === 'string' ? reason.test(detail) :",
+                  "    detail !== null && typeof detail === 'object' && Object.values(detail).some(givesReason);",
+                  "  return (field.test(direct) && reason.test(direct)) || entries.some(([key, detail]) =>",
+                  "    (field.test(key) && givesReason(detail)) || describesFieldIssue(detail, field, reason));",
+                  "}",
+                  "",
+                  "pm.test('API-02 rejects the inquiry with a validation-class HTTP 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.within(400, 499);",
+                  "  pm.expect([401, 403, 404, 405, 407, 408, 429].includes(pm.response.code),",
+                  "    'Access, routing, timeout or throttling responses are not validation evidence').to.equal(false);",
+                  "});",
+                  "pm.test('API-02 returns validation feedback identifying First Name', () => {",
+                  "  pm.expect(isJson || mediaType === 'text/plain', 'Expected JSON or plain text, not an HTML error page').to.equal(true);",
+                  "  if (isJson) pm.expect(parsed !== undefined, 'Response could not be parsed as JSON').to.equal(true);",
+                  "  pm.expect(describesFieldIssue(isJson ? parsed : body, /\\bfirst[\\s_-]*name\\b/i, /\\b(?:required|missing|must (?:provide|accept|agree)|needs?|not provided)\\b/i),",
+                  "    'Expected a validation reason related to First Name').to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"form\": \"SHORT_FORM\",\n  \"values\": \"{{encodedInquiryValues}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/submit-form/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "submit-form",
+                ""
+              ]
+            },
+            "description": "Select the imported ApexTech environment and use Send for one authorized request. Live POSTs require allowLiveWrites=true and an approved QA mailbox. Omits FirstName only. A server that accepts the invalid request could create a lead."
+          },
+          "response": []
+        },
+        {
+          "name": "API-03 - Reject malformed Email",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  if (pm.request.method !== 'POST') throw new Error('API-03 must use POST. Restore the imported request.');",
+                  "  const baseUrl = pm.environment.get('baseUrl');",
+                  "  if (typeof baseUrl !== 'string' || !baseUrl.trim()) {",
+                  "    throw new Error('Select the imported ApexTech environment and set its baseUrl.');",
+                  "  }",
+                  "  const loopbackPort = /^http:\\/\\/127\\.0\\.0\\.1:([1-9]\\d{0,4})$/.exec(baseUrl);",
+                  "  const local = loopbackPort !== null && Number(loopbackPort[1]) <= 65535;",
+                  "  const httpsOrigin = /^https:\\/\\/[a-z0-9]+(?:[.-][a-z0-9]+)*\\.[a-z0-9]+$/.test(baseUrl);",
+                  "  if (baseUrl !== baseUrl.trim() || (!local && !httpsOrigin)) {",
+                  "    throw new Error('Set baseUrl to an approved HTTPS origin without a trailing slash, path, query, or fragment. For offline tests use http://127.0.0.1:<port>.');",
+                  "  }",
+                  "  if (pm.variables.replaceIn(pm.request.url.toString()) !== baseUrl + '/submit-form/') {",
+                  "    throw new Error('Use {{baseUrl}}/submit-form/ and remove any data or local override of baseUrl.');",
+                  "  }",
+                  "",
+                  "  const iterations = pm.info.iterationCount ?? 0;",
+                  "  if (iterations !== 0 && iterations !== 1) {",
+                  "    throw new Error('Use Send or run this request with one iteration. Only the Performance folder supports ten iterations.');",
+                  "  }",
+                  "  if (!local && pm.environment.get('allowLiveWrites') !== 'true') {",
+                  "    throw new Error('Live POSTs are disabled. Set allowLiveWrites=true only for an authorized test submission.');",
+                  "  }",
+                  "  if (!local && baseUrl !== 'https://public-site.stage.exclusiveresorts.com' && pm.environment.get('allowProductionWrites') !== 'true') {",
+                  "    throw new Error('Non-staging POSTs also require allowProductionWrites=true for the approved origin.');",
+                  "  }",
+                  "  if (!pm.environment.has('encodedInquiryValues')) {",
+                  "    throw new Error('Reimport the current ApexTech environment. encodedInquiryValues is missing.');",
+                  "  }",
+                  "  const input = (key) => {",
+                  "    const value = String(pm.environment.get(key) ?? '').trim();",
+                  "    if (!value) throw new Error('Set the synthetic ' + key + ' value in the selected environment.');",
+                  "    return value;",
+                  "  };",
+                  "  const email = input('email');",
+                  "  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || (!local && /@example\\.(?:test|com|net|org)$/i.test(email))) {",
+                  "    throw new Error('Set email to a valid, approved QA mailbox before a live POST. The example.test placeholder is for offline use only.');",
+                  "  }",
+                  "",
+                  "  const fields = {",
+                  "    Email: email, Phone: input('phone'), FirstName: input('firstName'),",
+                  "    LastName: input('lastName'), ZIP: input('postalCode'), termsAgreement: 'true',",
+                  "    FBID: '', GCLID: '', msclkid: '', C_SFDCLastCampaignID: '',",
+                  "    C_Page_URL: baseUrl + '/inquire/', smsOptIn: '', preferredTime: 'Morning',",
+                  "    preferredDays: 'Monday-Friday', preferredContactType: 'Phone',",
+                  "    Braze_Campaign_ID: '', Referrer_URL: '',",
+                  "  };",
+                  "  fields.Email = 'foo@';",
+                  "",
+                  "  // Postman's raw JSON body resolves this one request-local string at send time.",
+                  "  const encode = (value) => encodeURIComponent(value).replace(/%20/g, '+')",
+                  "    .replace(/[!'()~]/g, (character) => '%' + character.charCodeAt(0).toString(16).toUpperCase());",
+                  "  const values = Object.entries(fields).map(([key, value]) => encode(key) + '=' + encode(value)).join('&');",
+                  "  pm.variables.set('encodedInquiryValues', values);",
+                  "  pm.request.headers.upsert({ key: 'Content-Type', value: 'application/x-www-form-urlencoded' });",
+                  "} catch (error) {",
+                  "  console.error('API-03: ' + error.message);",
+                  "  pm.test('API-03 safety/configuration gate', () => { throw error; });",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const mediaType = (pm.response.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();",
+                  "const isJson = mediaType === 'application/json' || /^application\\/[^/]+\\+json$/.test(mediaType);",
+                  "const body = pm.response.text();",
+                  "let parsed;",
+                  "if (isJson) {",
+                  "  try { parsed = JSON.parse(body); } catch { /* The response assertions report a parse failure. */ }",
+                  "}",
+                  "",
+                  "function describesFieldIssue(value, field, reason) {",
+                  "  if (typeof value === 'string') return field.test(value) && reason.test(value);",
+                  "  if (Array.isArray(value)) return value.some((entry) => describesFieldIssue(entry, field, reason));",
+                  "  if (value === null || typeof value !== 'object') return false;",
+                  "  const entries = Object.entries(value);",
+                  "  const direct = entries.map(([, detail]) => detail).filter((detail) => typeof detail === 'string').join(' ');",
+                  "  const givesReason = (detail) => typeof detail === 'string' ? reason.test(detail) :",
+                  "    detail !== null && typeof detail === 'object' && Object.values(detail).some(givesReason);",
+                  "  return (field.test(direct) && reason.test(direct)) || entries.some(([key, detail]) =>",
+                  "    (field.test(key) && givesReason(detail)) || describesFieldIssue(detail, field, reason));",
+                  "}",
+                  "",
+                  "pm.test('API-03 rejects the inquiry with a validation-class HTTP 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.within(400, 499);",
+                  "  pm.expect([401, 403, 404, 405, 407, 408, 429].includes(pm.response.code),",
+                  "    'Access, routing, timeout or throttling responses are not validation evidence').to.equal(false);",
+                  "});",
+                  "pm.test('API-03 returns validation feedback identifying Email', () => {",
+                  "  pm.expect(isJson || mediaType === 'text/plain', 'Expected JSON or plain text, not an HTML error page').to.equal(true);",
+                  "  if (isJson) pm.expect(parsed !== undefined, 'Response could not be parsed as JSON').to.equal(true);",
+                  "  pm.expect(describesFieldIssue(isJson ? parsed : body, /\\be[\\s_-]*mail\\b/i, /\\b(?:invalid|not valid|malformed|format|must be (?:a )?valid|not allowed|unsupported)\\b/i),",
+                  "    'Expected a validation reason related to Email').to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"form\": \"SHORT_FORM\",\n  \"values\": \"{{encodedInquiryValues}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/submit-form/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "submit-form",
+                ""
+              ]
+            },
+            "description": "Select the imported ApexTech environment and use Send for one authorized request. Live POSTs require allowLiveWrites=true and an approved QA mailbox. Replaces Email only with a malformed test value. A server that accepts it could create a lead."
+          },
+          "response": []
+        },
+        {
+          "name": "API-04 - Omit required privacy consent",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  if (pm.request.method !== 'POST') throw new Error('API-04 must use POST. Restore the imported request.');",
+                  "  const baseUrl = pm.environment.get('baseUrl');",
+                  "  if (typeof baseUrl !== 'string' || !baseUrl.trim()) {",
+                  "    throw new Error('Select the imported ApexTech environment and set its baseUrl.');",
+                  "  }",
+                  "  const loopbackPort = /^http:\\/\\/127\\.0\\.0\\.1:([1-9]\\d{0,4})$/.exec(baseUrl);",
+                  "  const local = loopbackPort !== null && Number(loopbackPort[1]) <= 65535;",
+                  "  const httpsOrigin = /^https:\\/\\/[a-z0-9]+(?:[.-][a-z0-9]+)*\\.[a-z0-9]+$/.test(baseUrl);",
+                  "  if (baseUrl !== baseUrl.trim() || (!local && !httpsOrigin)) {",
+                  "    throw new Error('Set baseUrl to an approved HTTPS origin without a trailing slash, path, query, or fragment. For offline tests use http://127.0.0.1:<port>.');",
+                  "  }",
+                  "  if (pm.variables.replaceIn(pm.request.url.toString()) !== baseUrl + '/submit-form/') {",
+                  "    throw new Error('Use {{baseUrl}}/submit-form/ and remove any data or local override of baseUrl.');",
+                  "  }",
+                  "",
+                  "  const iterations = pm.info.iterationCount ?? 0;",
+                  "  if (iterations !== 0 && iterations !== 1) {",
+                  "    throw new Error('Use Send or run this request with one iteration. Only the Performance folder supports ten iterations.');",
+                  "  }",
+                  "  if (!local && pm.environment.get('allowLiveWrites') !== 'true') {",
+                  "    throw new Error('Live POSTs are disabled. Set allowLiveWrites=true only for an authorized test submission.');",
+                  "  }",
+                  "  if (!local && baseUrl !== 'https://public-site.stage.exclusiveresorts.com' && pm.environment.get('allowProductionWrites') !== 'true') {",
+                  "    throw new Error('Non-staging POSTs also require allowProductionWrites=true for the approved origin.');",
+                  "  }",
+                  "  if (!pm.environment.has('encodedInquiryValues')) {",
+                  "    throw new Error('Reimport the current ApexTech environment. encodedInquiryValues is missing.');",
+                  "  }",
+                  "  const input = (key) => {",
+                  "    const value = String(pm.environment.get(key) ?? '').trim();",
+                  "    if (!value) throw new Error('Set the synthetic ' + key + ' value in the selected environment.');",
+                  "    return value;",
+                  "  };",
+                  "  const email = input('email');",
+                  "  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || (!local && /@example\\.(?:test|com|net|org)$/i.test(email))) {",
+                  "    throw new Error('Set email to a valid, approved QA mailbox before a live POST. The example.test placeholder is for offline use only.');",
+                  "  }",
+                  "",
+                  "  const fields = {",
+                  "    Email: email, Phone: input('phone'), FirstName: input('firstName'),",
+                  "    LastName: input('lastName'), ZIP: input('postalCode'), termsAgreement: 'true',",
+                  "    FBID: '', GCLID: '', msclkid: '', C_SFDCLastCampaignID: '',",
+                  "    C_Page_URL: baseUrl + '/inquire/', smsOptIn: '', preferredTime: 'Morning',",
+                  "    preferredDays: 'Monday-Friday', preferredContactType: 'Phone',",
+                  "    Braze_Campaign_ID: '', Referrer_URL: '',",
+                  "  };",
+                  "  delete fields.termsAgreement;",
+                  "",
+                  "  // Postman's raw JSON body resolves this one request-local string at send time.",
+                  "  const encode = (value) => encodeURIComponent(value).replace(/%20/g, '+')",
+                  "    .replace(/[!'()~]/g, (character) => '%' + character.charCodeAt(0).toString(16).toUpperCase());",
+                  "  const values = Object.entries(fields).map(([key, value]) => encode(key) + '=' + encode(value)).join('&');",
+                  "  pm.variables.set('encodedInquiryValues', values);",
+                  "  pm.request.headers.upsert({ key: 'Content-Type', value: 'application/x-www-form-urlencoded' });",
+                  "} catch (error) {",
+                  "  console.error('API-04: ' + error.message);",
+                  "  pm.test('API-04 safety/configuration gate', () => { throw error; });",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const mediaType = (pm.response.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();",
+                  "const isJson = mediaType === 'application/json' || /^application\\/[^/]+\\+json$/.test(mediaType);",
+                  "const body = pm.response.text();",
+                  "let parsed;",
+                  "if (isJson) {",
+                  "  try { parsed = JSON.parse(body); } catch { /* The response assertions report a parse failure. */ }",
+                  "}",
+                  "",
+                  "function describesFieldIssue(value, field, reason) {",
+                  "  if (typeof value === 'string') return field.test(value) && reason.test(value);",
+                  "  if (Array.isArray(value)) return value.some((entry) => describesFieldIssue(entry, field, reason));",
+                  "  if (value === null || typeof value !== 'object') return false;",
+                  "  const entries = Object.entries(value);",
+                  "  const direct = entries.map(([, detail]) => detail).filter((detail) => typeof detail === 'string').join(' ');",
+                  "  const givesReason = (detail) => typeof detail === 'string' ? reason.test(detail) :",
+                  "    detail !== null && typeof detail === 'object' && Object.values(detail).some(givesReason);",
+                  "  return (field.test(direct) && reason.test(direct)) || entries.some(([key, detail]) =>",
+                  "    (field.test(key) && givesReason(detail)) || describesFieldIssue(detail, field, reason));",
+                  "}",
+                  "",
+                  "pm.test('API-04 rejects the inquiry with a validation-class HTTP 4xx', () => {",
+                  "  pm.expect(pm.response.code).to.be.within(400, 499);",
+                  "  pm.expect([401, 403, 404, 405, 407, 408, 429].includes(pm.response.code),",
+                  "    'Access, routing, timeout or throttling responses are not validation evidence').to.equal(false);",
+                  "});",
+                  "pm.test('API-04 returns validation feedback identifying privacy consent', () => {",
+                  "  pm.expect(isJson || mediaType === 'text/plain', 'Expected JSON or plain text, not an HTML error page').to.equal(true);",
+                  "  if (isJson) pm.expect(parsed !== undefined, 'Response could not be parsed as JSON').to.equal(true);",
+                  "  pm.expect(describesFieldIssue(isJson ? parsed : body, /\\b(?:consent|privacy|terms[\\s_-]*agreement)\\b/i, /\\b(?:required|missing|must (?:provide|accept|agree)|needs?|not provided)\\b/i),",
+                  "    'Expected a validation reason related to privacy consent').to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"form\": \"SHORT_FORM\",\n  \"values\": \"{{encodedInquiryValues}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/submit-form/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "submit-form",
+                ""
+              ]
+            },
+            "description": "Select the imported ApexTech environment and use Send for one authorized request. Live POSTs require allowLiveWrites=true and an approved QA mailbox. Omits termsAgreement only; the SMS opt-in stays empty. A server that accepts it could create a lead."
+          },
+          "response": []
+        }
+      ],
+      "description": "Each POST changes exactly one field from the baseline. HTTP 4xx and useful field feedback are acceptance expectations, not observed live response contracts."
+    },
+    {
+      "name": "Input Handling and HTTP Methods",
+      "item": [
+        {
+          "name": "API-05 - Handle SQL-injection-style name input without internal error leakage",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  if (pm.request.method !== 'POST') throw new Error('API-05 must use POST. Restore the imported request.');",
+                  "  const baseUrl = pm.environment.get('baseUrl');",
+                  "  if (typeof baseUrl !== 'string' || !baseUrl.trim()) {",
+                  "    throw new Error('Select the imported ApexTech environment and set its baseUrl.');",
+                  "  }",
+                  "  const loopbackPort = /^http:\\/\\/127\\.0\\.0\\.1:([1-9]\\d{0,4})$/.exec(baseUrl);",
+                  "  const local = loopbackPort !== null && Number(loopbackPort[1]) <= 65535;",
+                  "  const httpsOrigin = /^https:\\/\\/[a-z0-9]+(?:[.-][a-z0-9]+)*\\.[a-z0-9]+$/.test(baseUrl);",
+                  "  if (baseUrl !== baseUrl.trim() || (!local && !httpsOrigin)) {",
+                  "    throw new Error('Set baseUrl to an approved HTTPS origin without a trailing slash, path, query, or fragment. For offline tests use http://127.0.0.1:<port>.');",
+                  "  }",
+                  "  if (pm.variables.replaceIn(pm.request.url.toString()) !== baseUrl + '/submit-form/') {",
+                  "    throw new Error('Use {{baseUrl}}/submit-form/ and remove any data or local override of baseUrl.');",
+                  "  }",
+                  "",
+                  "  const iterations = pm.info.iterationCount ?? 0;",
+                  "  if (iterations !== 0 && iterations !== 1) {",
+                  "    throw new Error('Use Send or run this request with one iteration. Only the Performance folder supports ten iterations.');",
+                  "  }",
+                  "  if (!local && pm.environment.get('allowLiveWrites') !== 'true') {",
+                  "    throw new Error('Live POSTs are disabled. Set allowLiveWrites=true only for an authorized test submission.');",
+                  "  }",
+                  "  if (!local && baseUrl !== 'https://public-site.stage.exclusiveresorts.com' && pm.environment.get('allowProductionWrites') !== 'true') {",
+                  "    throw new Error('Non-staging POSTs also require allowProductionWrites=true for the approved origin.');",
+                  "  }",
+                  "  if (!pm.environment.has('encodedInquiryValues')) {",
+                  "    throw new Error('Reimport the current ApexTech environment. encodedInquiryValues is missing.');",
+                  "  }",
+                  "  const input = (key) => {",
+                  "    const value = String(pm.environment.get(key) ?? '').trim();",
+                  "    if (!value) throw new Error('Set the synthetic ' + key + ' value in the selected environment.');",
+                  "    return value;",
+                  "  };",
+                  "  const email = input('email');",
+                  "  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || (!local && /@example\\.(?:test|com|net|org)$/i.test(email))) {",
+                  "    throw new Error('Set email to a valid, approved QA mailbox before a live POST. The example.test placeholder is for offline use only.');",
+                  "  }",
+                  "",
+                  "  const fields = {",
+                  "    Email: email, Phone: input('phone'), FirstName: input('firstName'),",
+                  "    LastName: input('lastName'), ZIP: input('postalCode'), termsAgreement: 'true',",
+                  "    FBID: '', GCLID: '', msclkid: '', C_SFDCLastCampaignID: '',",
+                  "    C_Page_URL: baseUrl + '/inquire/', smsOptIn: '', preferredTime: 'Morning',",
+                  "    preferredDays: 'Monday-Friday', preferredContactType: 'Phone',",
+                  "    Braze_Campaign_ID: '', Referrer_URL: '',",
+                  "  };",
+                  "  fields.LastName = \"QA' OR '1'='1\";",
+                  "",
+                  "  // Postman's raw JSON body resolves this one request-local string at send time.",
+                  "  const encode = (value) => encodeURIComponent(value).replace(/%20/g, '+')",
+                  "    .replace(/[!'()~]/g, (character) => '%' + character.charCodeAt(0).toString(16).toUpperCase());",
+                  "  const values = Object.entries(fields).map(([key, value]) => encode(key) + '=' + encode(value)).join('&');",
+                  "  pm.variables.set('encodedInquiryValues', values);",
+                  "  pm.request.headers.upsert({ key: 'Content-Type', value: 'application/x-www-form-urlencoded' });",
+                  "} catch (error) {",
+                  "  console.error('API-05: ' + error.message);",
+                  "  pm.test('API-05 safety/configuration gate', () => { throw error; });",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "const status = pm.response.code;",
+                  "const mediaType = (pm.response.headers.get('Content-Type') || '')",
+                  "  .split(';')[0].trim().toLowerCase();",
+                  "",
+                  "const body = pm.response.text();",
+                  "const isJson = mediaType === 'application/json' ||",
+                  "  /^application\\/[^/]+\\+json$/.test(mediaType);",
+                  "",
+                  "let parsed;",
+                  "",
+                  "if (isJson) {",
+                  "  try {",
+                  "    parsed = JSON.parse(body);",
+                  "  } catch {",
+                  "    // JSON parsing is checked separately below.",
+                  "  }",
+                  "}",
+                  "",
+                  "// Detect exposed database errors, internal implementation details,",
+                  "// and stack traces.",
+                  "const internalError =",
+                  "  /sqlstate|(?:database|sql|postgres(?:ql)?|mysql|sqlite|oracle|odbc|jdbc)\\s+(?:error|exception|syntax)|(?:PDOException|QueryFailedError|SequelizeDatabaseError|pgsql|ORA-\\d{5})|stack trace|\\bat\\s+\\S+\\s+\\([^\\r\\n]+:\\d+:\\d+\\)/i;",
+                  "",
+                  "// Infrastructure responses are not evidence of application-level handling.",
+                  "const infrastructureStatuses = [401, 403, 404, 405, 407, 408, 429];",
+                  "",
+                  "const isInfrastructureStatus = infrastructureStatuses.includes(status);",
+                  "",
+                  "const isNonInfrastructure4xx =",
+                  "  status >= 400 &&",
+                  "  status < 500 &&",
+                  "  !isInfrastructureStatus;",
+                  "",
+                  "// 1. Check that the response does not expose internal errors.",
+                  "pm.test('API-05 does not expose database errors or stack traces', () => {",
+                  "  pm.expect(",
+                  "    internalError.test(body),",
+                  "    'Found an internal database diagnostic or stack trace'",
+                  "  ).to.equal(false);",
+                  "});",
+                  "",
+                  "// 2. Accept only a successful response or a non-infrastructure HTTP 4xx.",
+                  "// HTTP 403, CloudFront errors, redirects and server errors must not count",
+                  "// as successful input-handling behavior.",
+                  "pm.test('API-05 returns HTTP 200 or a non-infrastructure HTTP 4xx', () => {",
+                  "  pm.expect(",
+                  "    status === 200 || isNonInfrastructure4xx,",
+                  "    `Unexpected HTTP status ${status}`",
+                  "  ).to.equal(true);",
+                  "});",
+                  "",
+                  "// 3. If the backend accepts the input, verify its documented success contract.",
+                  "if (status === 200) {",
+                  "",
+                  "  pm.test('API-05 returns an application/json body', () => {",
+                  "    pm.expect(mediaType).to.equal('application/json');",
+                  "    pm.expect(",
+                  "      parsed !== undefined,",
+                  "      'Response could not be parsed as JSON'",
+                  "    ).to.equal(true);",
+                  "  });",
+                  "",
+                  "  pm.test('API-05 response contains a numeric data.id', () => {",
+                  "    pm.expect(",
+                  "      parsed !== null &&",
+                  "      typeof parsed === 'object' &&",
+                  "      !Array.isArray(parsed) &&",
+                  "      parsed.data !== null &&",
+                  "      typeof parsed.data === 'object' &&",
+                  "      !Array.isArray(parsed.data) &&",
+                  "      Number.isFinite(parsed.data.id),",
+                  "      'Expected a JSON object with data.id as a finite number'",
+                  "    ).to.equal(true);",
+                  "  });",
+                  "",
+                  "// 4. If the backend rejects the input, record the controlled HTTP 4xx.",
+                  "// Do not assume an undocumented Last Name validation response.",
+                  "} else if (isNonInfrastructure4xx && isJson) {",
+                  "",
+                  "  pm.test('API-05 JSON rejection response is valid JSON', () => {",
+                  "    pm.expect(",
+                  "      parsed !== undefined,",
+                  "      'Response declared JSON but could not be parsed'",
+                  "    ).to.equal(true);",
+                  "  });",
+                  "}",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"form\": \"SHORT_FORM\",\n  \"values\": \"{{encodedInquiryValues}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/submit-form/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "submit-form",
+                ""
+              ]
+            },
+            "description": "Uses a non-destructive SQL-injection-style input in the Last Name field.\n\nThe test checks whether the backend handles the input without exposing SQL/database errors, internal implementation details or stack traces.\n\nThis is a limited black-box input-handling check. It does not establish complete SQL injection protection."
+          },
+          "response": []
+        },
+        {
+          "name": "API-06 - GET returns Method Not Allowed",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  if (pm.request.method !== 'GET') throw new Error('API-06 must use GET. Restore the imported request.');",
+                  "  const baseUrl = pm.environment.get('baseUrl');",
+                  "  if (typeof baseUrl !== 'string' || !baseUrl.trim()) {",
+                  "    throw new Error('Select the imported ApexTech environment and set its baseUrl.');",
+                  "  }",
+                  "  const loopbackPort = /^http:\\/\\/127\\.0\\.0\\.1:([1-9]\\d{0,4})$/.exec(baseUrl);",
+                  "  const local = loopbackPort !== null && Number(loopbackPort[1]) <= 65535;",
+                  "  const httpsOrigin = /^https:\\/\\/[a-z0-9]+(?:[.-][a-z0-9]+)*\\.[a-z0-9]+$/.test(baseUrl);",
+                  "  if (baseUrl !== baseUrl.trim() || (!local && !httpsOrigin)) {",
+                  "    throw new Error('Set baseUrl to an approved HTTPS origin without a trailing slash, path, query, or fragment. For offline tests use http://127.0.0.1:<port>.');",
+                  "  }",
+                  "  if (pm.variables.replaceIn(pm.request.url.toString()) !== baseUrl + '/submit-form/') {",
+                  "    throw new Error('Use {{baseUrl}}/submit-form/ and remove any data or local override of baseUrl.');",
+                  "  }",
+                  "",
+                  "  const iterations = pm.info.iterationCount ?? 0;",
+                  "  if (iterations !== 0 && iterations !== 1) {",
+                  "    throw new Error('Use Send or run this request with one iteration. Only the Performance folder supports ten iterations.');",
+                  "  }",
+                  "  if (!local && pm.environment.get('allowLiveReads') !== 'true') {",
+                  "    throw new Error('Live GETs are disabled. Set allowLiveReads=true only for an approved origin.');",
+                  "  }",
+                  "} catch (error) {",
+                  "  console.error('API-06: ' + error.message);",
+                  "  pm.test('API-06 safety/configuration gate', () => { throw error; });",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-06 GET returns HTTP 405 Method Not Allowed', () => pm.expect(pm.response.code).to.equal(405));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/submit-form/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "submit-form",
+                ""
+              ]
+            },
+            "description": "Select the imported ApexTech environment and use Send for one authorized, body-free GET. Live GETs require allowLiveReads=true. The expected status is 405, not an infrastructure denial."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Performance",
+      "item": [
+        {
+          "name": "API-07 - Sample read-only GET latency",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  if (pm.request.method !== 'GET') throw new Error('API-07 must use GET. Restore the imported request.');",
+                  "  const baseUrl = pm.environment.get('baseUrl');",
+                  "  if (typeof baseUrl !== 'string' || !baseUrl.trim()) {",
+                  "    throw new Error('Select the imported ApexTech environment and set its baseUrl.');",
+                  "  }",
+                  "  const loopbackPort = /^http:\\/\\/127\\.0\\.0\\.1:([1-9]\\d{0,4})$/.exec(baseUrl);",
+                  "  const local = loopbackPort !== null && Number(loopbackPort[1]) <= 65535;",
+                  "  const httpsOrigin = /^https:\\/\\/[a-z0-9]+(?:[.-][a-z0-9]+)*\\.[a-z0-9]+$/.test(baseUrl);",
+                  "  if (baseUrl !== baseUrl.trim() || (!local && !httpsOrigin)) {",
+                  "    throw new Error('Set baseUrl to an approved HTTPS origin without a trailing slash, path, query, or fragment. For offline tests use http://127.0.0.1:<port>.');",
+                  "  }",
+                  "  if (pm.variables.replaceIn(pm.request.url.toString()) !== baseUrl + '/submit-form/') {",
+                  "    throw new Error('Use {{baseUrl}}/submit-form/ and remove any data or local override of baseUrl.');",
+                  "  }",
+                  "",
+                  "  const iteration = pm.info.iteration;",
+                  "  if (pm.info.iterationCount !== 10 || !Number.isInteger(iteration) || iteration < 0 || iteration > 9) {",
+                  "    throw new Error('Run only the Performance folder with exactly ten iterations. Individual Send is not a latency run.');",
+                  "  }",
+                  "  if (!local && pm.environment.get('allowLiveReads') !== 'true') {",
+                  "    throw new Error('Live GETs are disabled. Set allowLiveReads=true only for an approved origin.');",
+                  "  }",
+                  "  if (!local && pm.environment.get('verifiedGetOrigin') !== baseUrl) {",
+                  "    throw new Error('Confirm GET is read-only and returns 405 before setting verifiedGetOrigin to this origin.');",
+                  "  }",
+                  "  if (iteration === 0) pm.collectionVariables.set('latencySamples', '[]');",
+                  "  const previous = JSON.parse(pm.collectionVariables.get('latencySamples'));",
+                  "  if (!Array.isArray(previous) || previous.length !== iteration) {",
+                  "    throw new Error('A previous GET did not return HTTP 405. No more latency requests will be sent.');",
+                  "  }",
+                  "} catch (error) {",
+                  "  console.error('API-07: ' + error.message);",
+                  "  pm.test('API-07 safety/configuration gate', () => { throw error; });",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API-07 sample returned the expected HTTP 405', () => pm.expect(pm.response.code).to.equal(405));",
+                  "if (pm.response.code === 405) {",
+                  "  const ms = pm.response.responseTime;",
+                  "  pm.test('API-07 sample completed in under 2000 ms', () => {",
+                  "    pm.expect(ms).to.be.a('number').and.to.be.lessThan(2000);",
+                  "  });",
+                  "  const samples = JSON.parse(pm.collectionVariables.get('latencySamples'));",
+                  "  samples.push(ms);",
+                  "  pm.collectionVariables.set('latencySamples', JSON.stringify(samples));",
+                  "  if (pm.info.iteration === 9) {",
+                  "    const sorted = [...samples].sort((a, b) => a - b);",
+                  "    const p95 = sorted[Math.ceil(sorted.length * 0.95) - 1];",
+                  "    pm.test('API-07 collected ten samples; nearest-rank p95 is under 2000 ms', () => {",
+                  "      pm.expect(samples).to.have.lengthOf(10);",
+                  "      pm.expect(p95).to.be.lessThan(2000);",
+                  "    });",
+                  "    console.info('API-07 samples (ms): ' + JSON.stringify(samples));",
+                  "    console.info('API-07 nearest-rank p95: ' + p95 + ' ms');",
+                  "    pm.collectionVariables.set('latencySamples', '[]');",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/submit-form/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "submit-form",
+                ""
+              ]
+            },
+            "description": "Do not use Send. Run the Performance folder for exactly ten iterations. Live GETs require allowLiveReads=true and verifiedGetOrigin matching the approved read-only origin."
+          },
+          "response": []
+        }
+      ],
+      "description": "Run this folder only, for exactly ten sequential GETs. For a live origin, set verifiedGetOrigin only after confirming that GET is read-only and returns 405. Every response must take less than 2000 ms; report nearest-rank p95."
+    }
+  ],
+  "variable": [
+    {
+      "key": "latencySamples",
+      "value": "[]",
+      "description": "API-07 run state, managed by the Performance scripts."
+    }
+  ]
+}

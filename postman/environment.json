@@ -1,0 +1,18 @@
+{
+  "id": "896cc61a-583b-4ce8-84cf-c51712ca87cc",
+  "name": "ApexTech - Inquiry API (staging, locked)",
+  "values": [
+    { "key": "baseUrl", "value": "https://public-site.stage.exclusiveresorts.com", "type": "default", "enabled": true },
+    { "key": "firstName", "value": "QA Candidate", "type": "default", "enabled": true },
+    { "key": "lastName", "value": "ApexTech Test", "type": "default", "enabled": true },
+    { "key": "email", "value": "qa.candidate@example.test", "type": "default", "enabled": true },
+    { "key": "postalCode", "value": "02138", "type": "default", "enabled": true },
+    { "key": "phone", "value": "+1 202 555 0123", "type": "default", "enabled": true },
+    { "key": "allowLiveReads", "value": "false", "type": "default", "enabled": true },
+    { "key": "allowLiveWrites", "value": "false", "type": "default", "enabled": true },
+    { "key": "allowProductionWrites", "value": "false", "type": "default", "enabled": true },
+    { "key": "verifiedGetOrigin", "value": "", "type": "default", "enabled": true },
+    { "key": "encodedInquiryValues", "value": "", "type": "default", "enabled": true, "description": "Leave blank. Each POST builds and URL-encodes this string in its own Pre-request script." }
+  ],
+  "_postman_variable_scope": "environment"
+}

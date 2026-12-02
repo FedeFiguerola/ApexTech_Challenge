@@ -123,3 +123,85 @@ AUTO-04 does not prescribe a combobox. A named button with a listbox can satisfy
 ## CI
 
 The [GitHub Actions workflow](./.github/workflows/playwright.yml) runs on pushes, pull requests, and manual dispatch using Node.js 24. It installs from the lockfile, installs Chromium and WebKit, runs lint and type-checking, and executes the matrix with the same fail-closed fixture. It does not need `.env` or credentials. HTML and JSON reports and failure artifacts are uploaded even when tests fail. A Chromium access rejection makes CI non-green rather than reporting unrun tests as passes. CI runners were not exercised in this local verification; obtain approved staging access before treating Chromium as verified.
+
+## Task 3.4 — Postman API Automation
+
+Import [collection.json](./postman/collection.json) and [environment.json](./postman/environment.json) into Postman, or install dependencies with `npm ci` to use the pinned Newman `6.2.3` CLI. The environment is separate from Playwright's `.env`. The API suite is not run in CI.
+
+### Captured staging contract
+
+One successful manual browser submission to `https://public-site.stage.exclusiveresorts.com/submit-form/` was confirmed in the supplied, Git-ignored HAR. No additional live inquiry was sent to validate the collection.
+
+| Detail | Observed in the HAR |
+| --- | --- |
+| Request | `POST /submit-form/` on the staging origin, without a query string |
+| Request content type | `application/x-www-form-urlencoded` |
+| Raw body | A JSON object with `form: "SHORT_FORM"` and a string `values`. The string, not the outer body, is URL-encoded. |
+| Fields | `FirstName`, `LastName`, `Email`, `ZIP`, `Phone`, `termsAgreement`, `smsOptIn`, `preferredContactType`, `preferredTime`, `preferredDays`, and page/attribution fields |
+| Response | `200 OK`, `application/json`, object with a nested numeric `data.id` |
+
+This matches the request format previously observed by Playwright but establishes the response independently of its mock. The collection asserts the observed ID type, not a specific ID. The browser included same-origin `Origin` and `Referer`; no cookie, authorization, or CSRF header was recorded. That does not prove which browser context the server requires. The collection does not replay browser identity headers, personal values, cookies, or tracking IDs. It uses synthetic data, enables required privacy consent except in API-04, and leaves SMS opt-in empty even though the captured submission opted in.
+
+### Sending an individual request in Postman
+
+1. Use **Import** to load both updated files. In the environment selector, choose **ApexTech - Inquiry API (staging, locked)**. Opening the environment editor alone does not select it.
+2. Set `baseUrl` in the active environment to the approved HTTPS origin, without a trailing slash or path. The default is `https://public-site.stage.exclusiveresorts.com`; no production origin is assumed.
+3. Open an API-01 through API-06 request. **Scripts → Pre-request** and **Scripts → Post-response** show that request's own setup and assertions. Its URL is `{{baseUrl}}/submit-form/`. The POST Body tab shows the `SHORT_FORM` JSON envelope; the pre-request script encodes the values before Send. The header remains `application/x-www-form-urlencoded`.
+4. Only with authorization, set `allowLiveReads=true` for a live GET, or set `allowLiveWrites=true` and replace the placeholder `email` with an approved QA mailbox for a live POST. A non-staging POST additionally requires `allowProductionWrites=true`.
+5. Click **Send** once for the individual request. Inspect **Test Results** for assertions and the **Postman Console** for any safety/configuration message. API-07 requires the Performance folder runner, not Send.
+
+| Environment variables | What to set |
+| --- | --- |
+| `baseUrl` | Approved HTTPS origin, or `http://127.0.0.1:<port>` for a local stub you control |
+| `firstName`, `lastName`, `email`, `postalCode`, `phone` | Synthetic QA input values; `qa.candidate@example.test` is a placeholder for offline use only |
+| `allowLiveReads`, `allowLiveWrites`, `allowProductionWrites` | All `false` on import; enable only the switches required for authorized runs |
+| `verifiedGetOrigin` | Leave blank until GET is confirmed read-only and returns 405 on the exact live origin |
+| `encodedInquiryValues` | Leave blank. Each POST populates this declared Body slot locally for that request. It is not a user setting. |
+
+[Postman documents the request body as immutable in scripts](https://learning.postman.com/docs/tests-and-scripts/write-scripts/postman-sandbox-reference/pm-request/). Only the URL-encoded inner `values` string is interpolated; the outer JSON envelope is visible in each POST. There are no collection- or folder-level scripts that must run before Send.
+
+**API-01 through API-05 can create records**, including the negative cases if the backend accepts invalid input. Start with the switches off and select only the intended request for authorized live testing. Do not run the full live suite without owner approval and an isolated test sink.
+
+### Newman and the isolated latency run
+
+```bash
+npm run test:api
+npm run test:api:latency
+```
+
+The direct invocation is `newman run postman/collection.json -e postman/environment.json`; use `--folder "<request name>"` to select one request. The `test:api` script selects the three functional folders. Both npm scripts disable redirects and use a 5-second transport timeout. With the unmodified exports, the safety checks fail visibly before making any live requests. Use a current Postman client or the pinned Newman with scripts enabled.
+
+The latency script selects only `Performance` with `--iteration-count 10`. In Postman's Runner, select **Performance** only and set **Iterations** to **10**. API-01 through API-06 reject multi-iteration runs. On a live origin, API-07 requires `allowLiveReads=true` and a matching `verifiedGetOrigin`. A non-405 response stops further samples. This measures method-rejection latency, not submission performance or scalability.
+
+For either npm command, append `-- --env-var "baseUrl=http://127.0.0.1:<port>"` (replace `<port>` with your stub's port) to test offline. The requests verify that the resolved URL matches the active environment's endpoint, reject an unexpected method, and do not send stored cookies.
+
+### Troubleshooting
+
+| Symptom | Action |
+| --- | --- |
+| No active environment | Select the imported ApexTech environment in the request toolbar. |
+| Unresolved `{{baseUrl}}` or Postman shows the old URL/body placeholders | Reimport the updated pair, select the environment, and verify the URL and both request-level scripts before Send. Remove data or local `baseUrl` overrides. |
+| Missing synthetic value or invalid `baseUrl` | Fill the named value in the selected environment. Use the origin only, not `/inquire/`, `/submit-form/`, or a URL with a trailing slash. |
+| Live GETs disabled | Enable `allowLiveReads` only for an approved read. Do not retry staging while the CloudFront restriction remains. |
+| Live POSTs disabled | If a single test submission is approved, enable `allowLiveWrites` for that run; a non-staging origin also requires `allowProductionWrites`. |
+| Placeholder or unapproved email | Use an approved QA mailbox locally in the active environment. Do not use the offline placeholder for a live request or export personal data. |
+| CloudFront HTTP 403 | Treat it as blocked access, not as evidence of API method handling or input validation. Request an approved test endpoint or access policy. |
+
+### Scenarios and execution evidence
+
+The revised exports passed Postman v2.1 schema validation and loaded in the Postman SDK with both scripts attached to every request. Newman exercised the requests individually and by folder against a loopback stub. The guards were also checked with standalone Send iteration metadata (absent, `0`, or `1`); the updated exports were not reimported or sent in the cloud-backed Postman desktop workspace. Stub statuses below demonstrate the checks; they are not observed staging validation responses.
+
+| ID | Folder and check | Actual verification |
+| --- | --- | --- |
+| API-01 | Baseline Submission: valid synthetic inquiry, HTTP 200 and parseable JSON | Manual staging HAR: 200. Loopback Newman: passed. No live replay. |
+| API-02 | Server-side Validation: omit First Name only, require HTTP 4xx and a field-specific reason | Loopback: passed with 422. Live enforcement unverified. |
+| API-03 | Server-side Validation: use `foo@`, require HTTP 4xx and Email feedback | Loopback: passed with 400. Live enforcement unverified. |
+| API-04 | Server-side Validation: omit `termsAgreement`, require HTTP 4xx and consent feedback | Loopback: passed with 422. Live enforcement unverified. |
+| API-05 | Input Handling and HTTP Methods: ordinary apostrophe in Last Name; accepted contract or explicit name rejection, with no internal diagnostics | Loopback: accepted response passed; a response with a simulated database-error message failed. No injection payload or live probe. |
+| API-06 | Input Handling and HTTP Methods: body-free GET must return 405 | Loopback: passed. One staging Newman GET received CloudFront HTTP 403 and failed the 405 assertion. |
+| API-07 | Performance: ten sequential GETs, every sample below 2000 ms; nearest-rank p95 | Loopback: passed, ten GETs and zero POSTs. Staging not run after the 403. |
+| API-08 | Baseline Submission: numeric `data.id` on the API-01 response | Manual staging HAR confirmed the type; loopback assertion passed and rejected a string ID. No additional request. |
+
+The single staging GET returned `text/html` in **341 ms**, with `Server: CloudFront` and `X-Cache: Error from cloudfront`. This is evidence of an access restriction, not an application-level 405 or validation response. No retry or workaround was attempted. Obtain an owner-approved API test endpoint or access policy before running the live cases.
+
+The isolated **loopback** latency run measured **28, 6, 3, 2, 2, 2, 2, 2, 2, and 3 ms**. Nearest-rank p95 is **28 ms** (rank `ceil(0.95 × 10) = 10`). No staging requests were repeated during this revision. The benign apostrophe case checks input handling and visible error leakage only; it does not establish SQL injection protection, database parameterization, or output encoding.

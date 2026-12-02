@@ -11,6 +11,8 @@
     "test:known-issues": "playwright test --grep \"@known-issue\"",
     "test:chromium": "playwright test --project=chromium",
     "test:webkit": "playwright test --project=webkit",
+    "test:api": "newman run postman/collection.json -e postman/environment.json --folder \"Baseline Submission\" --folder \"Server-side Validation\" --folder \"Input Handling and HTTP Methods\" --ignore-redirects --timeout-request 5000",
+    "test:api:latency": "newman run postman/collection.json -e postman/environment.json --folder Performance --iteration-count 10 --ignore-redirects --timeout-request 5000",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "report": "playwright show-report"
@@ -21,6 +23,7 @@
     "dotenv": "^18.0.10",
     "eslint": "^10.16.0",
     "eslint-plugin-playwright": "^2.12.2",
+    "newman": "6.2.3",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.74.0"
   }

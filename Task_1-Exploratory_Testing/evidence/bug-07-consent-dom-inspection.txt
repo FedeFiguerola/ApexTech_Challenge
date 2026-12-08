@@ -1,0 +1,30 @@
+{
+  "submissionBlocked": true,
+  "submissionRequests": 0,
+  "consentChecked": false,
+  "consentInvalid": true,
+  "consentAttributes": {
+    "required": false,
+    "ariaRequired": null,
+    "ariaInvalid": null,
+    "describedBy": null
+  },
+  "consentAccessibleSnapshot": "- checkbox \"I expressly consent to receive emails from Exclusive Resorts. I may opt-out with an unsubscribe link at any time. I agree to the terms of the Privacy Policy.*\"",
+  "errorCount": 1,
+  "error": {
+    "outerHTML": "<li class=\"formkit-message\" id=\"form_basic-terms_agreement-FormA_AgreementMobile-rule_required\" data-message-type=\"validation\">TermsAgreement is required.</li>",
+    "visible": false,
+    "computedStyle": {
+      "display": "none",
+      "visibility": "visible",
+      "opacity": "1"
+    },
+    "bounds": {
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0
+    }
+  },
+  "validationSummaryVisible": true
+}

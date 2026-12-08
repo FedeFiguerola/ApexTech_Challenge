@@ -1,0 +1,25 @@
+{
+  "responseStatus": 500,
+  "responseWasMocked": true,
+  "visibleError": "error 500 {\"Email\":\"qa.candidate@example.test\",\"Phone\":\"+1 202 555 0123\",\"FirstName\":\"Alex\",\"LastName\":\"Taylor\",\"ZIP\":\"02138\",\"termsAgreement\":\"true\",\"FBID\":\"[redacted generated identifier]\",\"GCLID\":\"\",\"msclkid\":\"\",\"C_SFDCLastCampaignID\":\"\",\"C_Page_URL\":\"https://public-site.stage.exclusiveresorts.com/inquire/\",\"smsOptIn\":\"true\",\"preferredTime\":\"\",\"preferredDays\":\"\",\"preferredContactType\":\"Email\",\"Braze_Campaign_ID\":\"\",\"Referrer_URL\":\"\"}",
+  "submittedSyntheticFields": {
+    "FirstName": "Alex",
+    "LastName": "Taylor",
+    "Email": "qa.candidate@example.test",
+    "ZIP": "02138",
+    "Phone": "+1 202 555 0123"
+  },
+  "exposedFields": [
+    "FirstName",
+    "LastName",
+    "Email",
+    "ZIP",
+    "Phone"
+  ],
+  "failureElement": {
+    "tag": "li",
+    "className": "formkit-message",
+    "textContent": "error 500 {\"Email\":\"qa.candidate@example.test\",\"Phone\":\"+1 202 555 0123\",\"FirstName\":\"Alex\",\"LastName\":\"Taylor\",\"ZIP\":\"02138\",\"termsAgreement\":\"true\",\"FBID\":\"[redacted generated identifier]\",\"GCLID\":\"\",\"msclkid\":\"\",\"C_SFDCLastCampaignID\":\"\",\"C_Page_URL\":\"https://public-site.stage.exclusiveresorts.com/inquire/\",\"smsOptIn\":\"true\",\"preferredTime\":\"\",\"preferredDays\":\"\",\"preferredContactType\":\"Email\",\"Braze_Campaign_ID\":\"\",\"Referrer_URL\":\"\"}",
+    "outerHTML": "<li class=\"formkit-message\" id=\"undefined-error-500-email-qa-candidate-example-test-phone-1-202-555-0123-firstname-alex-lastname-taylor-zip-02138-termsagreement-true-fbid-[redacted generated identifier]-gclid-msclkid-c-sfdclastcampaignid-c-page-url-https-public-site-stage-exclusiveresorts-com-inquire-smsoptin-true-preferredtime-preferreddays-preferredcontacttype-email-braze-campaign-id-referrer-url\" data-message-type=\"error\">error 500 {\"Email\":\"qa.candidate@example.test\",\"Phone\":\"+1 202 555 0123\",\"FirstName\":\"Alex\",\"LastName\":\"Taylor\",\"ZIP\":\"02138\",\"termsAgreement\":\"true\",\"FBID\":\"[redacted generated identifier]\",\"GCLID\":\"\",\"msclkid\":\"\",\"C_SFDCLastCampaignID\":\"\",\"C_Page_URL\":\"https://public-site.stage.exclusiveresorts.com/inquire/\",\"smsOptIn\":\"true\",\"preferredTime\":\"\",\"preferredDays\":\"\",\"preferredContactType\":\"Email\",\"Braze_Campaign_ID\":\"\",\"Referrer_URL\":\"\"}</li>"
+  }
+}

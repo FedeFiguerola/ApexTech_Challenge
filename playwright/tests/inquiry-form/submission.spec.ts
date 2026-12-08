@@ -101,9 +101,10 @@ test('TC-02 mocked HTTP 500 keeps the form available for a manual retry', {
   );
 });
 
-test('AUTO-01 mocked HTTP 500 feedback does not expose submitted values', {
+test('BUG-06 mocked HTTP 500 feedback does not expose submitted values', {
   tag: ['@known-issue', '@regression', '@negative'],
 }, async ({ page, inquiryPage, inquiryNetwork }) => {
+  test.fail(true, '[BUG-06] HTTP 500 feedback exposes submitted values.');
   inquiryNetwork.setSubmissionResponse({ status: 500, body: '' });
   const inquiryURL = page.url();
   const expectedPhone = await fillValidInquiry(inquiryPage, true);
@@ -122,7 +123,6 @@ test('AUTO-01 mocked HTTP 500 feedback does not expose submitted values', {
     const encodedPair = new URLSearchParams([[field, value]]).toString();
     return failureText.includes(value) || failureText.includes(encodedPair);
   });
-  test.fail(exposedFields.length > 0, '[AUTO-01] HTTP 500 feedback exposes submitted values.');
   expect(exposedFields).toEqual([]);
 });
 

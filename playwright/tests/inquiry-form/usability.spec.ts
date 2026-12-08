@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/inquiry-fixtures.js';
 import { invalidLongPhone, syntheticInquiry } from '../../data/inquiry-data.js';
 import { expectNoInquirySubmission } from '../../helpers/inquiry-requests.js';
-import type { InquiryPage } from '../../pages/inquiry-page.js';
+import { InquiryPage } from '../../pages/inquiry-page.js';
 
 const documentedTimeOptions = [
   'Morning',
@@ -275,9 +275,10 @@ async function observePreference(
   };
 }
 
-test('TC-13 / AUTO-04 visible preference controls expose a named, keyboard-operable choice', {
+test('TC-13 / BUG-08 visible preference controls expose a named, keyboard-operable choice', {
   tag: ['@regression', '@accessibility', '@known-issue'],
 }, async ({ page, inquiryPage, inquiryNetwork }, testInfo) => {
+  test.fail(true, '[BUG-08] Preferred Time and Preferred Days lack accessible choice semantics and keyboard operation.');
   const preferences: readonly PreferenceCheck[] = [
     { field: 'preferredTime', label: 'Preferred Time of Day', options: documentedTimeOptions },
     { field: 'preferredDays', label: 'Preferred Days', options: documentedDayOptions },
@@ -302,36 +303,91 @@ test('TC-13 / AUTO-04 visible preference controls expose a named, keyboard-opera
 
   const inaccessible = observed.filter(({ named, exposesChoices, selectedWithKeyboard }) =>
     !named || !exposesChoices || !selectedWithKeyboard);
-  const reproduced = inaccessible.length > 0 && inaccessible.every(({ unlabeledGenericTrigger }) => unlabeledGenericTrigger);
-  test.fail(reproduced, '[AUTO-04] The pointer-operable preference controls expose neither a name nor a choice role.');
   expect(inaccessible, 'Each visible preference should be named and operable by keyboard').toEqual([]);
 });
 
 test('BUG-01 Last Name has a persistent associated visible label', {
   tag: ['@known-issue', '@regression', '@accessibility'],
 }, async ({ inquiryPage }) => {
+  test.fail(true, '[BUG-01] Populated Last Name has no associated visible label.');
   await expect(inquiryPage.lastName).toBeVisible();
   await inquiryPage.lastName.fill('Taylor');
   await expect(inquiryPage.lastName).toHaveValue('Taylor');
   await expect(inquiryPage.lastName).toHaveAccessibleName(/\blast\b/i);
   const labels = await inquiryPage.visibleLabelTexts(inquiryPage.lastName);
-  test.fail(labels.length === 0, '[BUG-01] Populated Last Name has no associated visible label.');
   expect(labels).not.toHaveLength(0);
 });
 
 test('BUG-05 Phone has a persistent visible label associated with its input', {
   tag: ['@known-issue', '@regression', '@accessibility'],
 }, async ({ inquiryPage }) => {
+  test.fail(true, '[BUG-05] Phone has visible adjacent text but no persistent label association.');
   await expect(inquiryPage.phoneLabel).toBeVisible();
   await expect(inquiryPage.phone).toHaveAccessibleName(/phone/i);
   const labels = await inquiryPage.visibleLabelTexts(inquiryPage.phone);
-  if (labels.length === 0) {
-    test.fail(
-      true,
-      '[BUG-05] Phone has visible adjacent text but no persistent label association.',
-    );
-  }
   expect(labels).not.toHaveLength(0);
+});
+
+test('BUG-09 early international Phone entry survives country initialization', {
+  tag: ['@known-issue', '@regression'],
+}, async ({ page, baseURL, inquiryNetwork }) => {
+  if (!baseURL || !inquiryNetwork.isInstalled) {
+    throw new Error('The approved baseURL and network interception are required before navigation.');
+  }
+
+  let releaseLookup!: () => void;
+  const lookupGate = new Promise<void>((resolve) => {
+    releaseLookup = resolve;
+  });
+  let lookupObserved = false;
+  await page.route(/^https:\/\/ip2c\.org\/s(?:\?.*)?$/, async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.fallback();
+      return;
+    }
+    lookupObserved = true;
+    await lookupGate;
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/plain',
+      headers: { 'access-control-allow-origin': '*' },
+      body: '1;AR;ARG;Argentina',
+    });
+  });
+
+  const inquiryPage = new InquiryPage(page);
+  try {
+    await inquiryPage.goto(baseURL);
+    await expect.poll(() => lookupObserved, {
+      message: 'The Phone widget did not request its default country.',
+    }).toBe(true);
+
+    const number = '+447700900123';
+    await inquiryPage.phone.fill(number);
+    await expect(inquiryPage.phone).toHaveValue(number);
+    const before = await inquiryPage.phoneCountryWidgetDiagnostics();
+    expect(before.widgetCount).toBe(1);
+    expect(before.widgets[0].countryCode).toBeNull();
+
+    const lookupResponse = page.waitForResponse((response) =>
+      response.request().method() === 'GET' &&
+      /^https:\/\/ip2c\.org\/s(?:\?.*)?$/.test(response.url()));
+    releaseLookup();
+    expect((await lookupResponse).status()).toBe(200);
+    await inquiryPage.waitForPhoneCountryInitialization();
+    // Capture before opening the dropdown, which moves focus away from the input.
+    const phoneAfterInitialization = await inquiryPage.phone.inputValue();
+    await inquiryPage.phoneCountrySelector.click();
+    await expect(inquiryPage.phoneCountryList).toBeVisible();
+    const after = await inquiryPage.phoneCountryWidgetDiagnostics();
+    expect(after.widgetCount).toBe(1);
+    expect(after.widgets[0].countryCode).toBe('AR');
+    expect(after.widgets[0].dialCode).toBe('+54');
+    test.fail(true, '[BUG-09] Country initialization overwrites the entered international dial code.');
+    expect(phoneAfterInitialization).toBe(number);
+  } finally {
+    releaseLookup();
+  }
 });
 
 test('TC-13 required-state semantics cover non-defective controls and optional SMS', {
@@ -353,19 +409,15 @@ test('TC-13 required-state semantics cover non-defective controls and optional S
 test('BUG-02 Phone exposes programmatic required state', {
   tag: ['@known-issue', '@regression', '@accessibility'],
 }, async ({ inquiryPage }) => {
+  test.fail(true, '[BUG-02] Visibly required Phone lacks programmatic required state.');
   const required = await inquiryPage.exposesRequiredState(inquiryPage.phone);
-  if (!required) {
-    test.fail(
-      true,
-      '[BUG-02] Visibly required Phone lacks programmatic required state.',
-    );
-  }
   expect(required).toBe(true);
 });
 
 test('BUG-02 Contact Method exposes required state through group or radio semantics', {
   tag: ['@known-issue', '@regression', '@accessibility'],
 }, async ({ inquiryPage }) => {
+  test.fail(true, '[BUG-02] Visibly required Contact Method has no programmatic required state.');
   const groupRequired =
     (await inquiryPage.contactMethodGroup.getAttribute('aria-required')) ===
     'true';
@@ -375,27 +427,16 @@ test('BUG-02 Contact Method exposes required state through group or radio semant
     ),
   );
   const required = groupRequired || radioRequired.some(Boolean);
-  if (!required) {
-    test.fail(
-      true,
-      '[BUG-02] Visibly required Contact Method has no programmatic required state.',
-    );
-  }
   expect(required).toBe(true);
 });
 
 test('BUG-02 Privacy/Email Consent exposes programmatic required state', {
   tag: ['@known-issue', '@regression', '@accessibility'],
 }, async ({ inquiryPage }) => {
+  test.fail(true, '[BUG-02] Visibly required Privacy/Email Consent lacks programmatic required state.');
   const required = await inquiryPage.exposesRequiredState(
     inquiryPage.privacyConsent,
   );
-  if (!required) {
-    test.fail(
-      true,
-      '[BUG-02] Visibly required Privacy/Email Consent lacks programmatic required state.',
-    );
-  }
   expect(required).toBe(true);
 });
 
@@ -403,13 +444,13 @@ for (const behavior of ['exposes an invalid state', 'associates the visible erro
   test(`BUG-03 invalid Phone ${behavior}`, {
     tag: ['@known-issue', '@regression', '@accessibility', '@negative'],
   }, async ({ inquiryPage }) => {
+    test.fail(true, `[BUG-03] Invalid Phone is missing the expected accessibility semantics: ${behavior}.`);
     await inquiryPage.fill({ phone: invalidLongPhone });
     await inquiryPage.blur(inquiryPage.phone);
     await expect(inquiryPage.phoneValidationMessage).toBeVisible();
     const supported = behavior === 'exposes an invalid state'
       ? (await inquiryPage.phone.getAttribute('aria-invalid')) === 'true'
       : await inquiryPage.phoneErrorIsAssociated();
-    test.fail(!supported, `[BUG-03] Invalid Phone is missing the expected accessibility semantics: ${behavior}.`);
     expect(supported).toBe(true);
   });
 }

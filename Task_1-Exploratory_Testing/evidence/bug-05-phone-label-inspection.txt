@@ -1,0 +1,18 @@
+{
+  "accessibleSnapshot": "- textbox \"Enter a phone number\"",
+  "visibleLabelTexts": [],
+  "visibleAdjacentLabel": {
+    "tag": "div",
+    "text": "Phone*",
+    "outerHTML": "<div class=\"title\" data-v-582ee891=\"\">Phone*</div>"
+  },
+  "input": "<input type=\"tel\" autocomplete=\"on\" class=\"vti__input vti__phone\" id=\"\" maxlength=\"25\" name=\"telephone\" placeholder=\"Enter a phone number\" tabindex=\"0\" aria-describedby=\"\">",
+  "associatedLabels": [],
+  "ariaLabel": null,
+  "ariaLabelledBy": [],
+  "accessibleNameSources": {
+    "labelCount": 0,
+    "ariaLabel": null,
+    "ariaLabelledBy": []
+  }
+}

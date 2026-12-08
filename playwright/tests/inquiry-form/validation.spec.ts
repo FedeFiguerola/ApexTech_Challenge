@@ -125,9 +125,10 @@ for (const missing of requiredFieldCases) {
   });
 }
 
-test('TC-04 / AUTO-03 missing Privacy/Email Consent blocks submission and is identified', {
+test('TC-04 / BUG-07 missing Privacy/Email Consent blocks submission and is identified', {
   tag: ['@regression', '@negative', '@known-issue'],
 }, async ({ inquiryPage, inquiryNetwork }) => {
+  test.fail(true, '[BUG-07] Missing consent blocks submission but its required-field message is hidden.');
   await inquiryPage.fill({
     ...syntheticInquiry,
     privacyConsent: false,
@@ -152,7 +153,6 @@ test('TC-04 / AUTO-03 missing Privacy/Email Consent blocks submission and is ide
   await expectNoInquirySubmission(inquiryNetwork);
   const isVisible = await consentError.isVisible();
   if (!isVisible) await expect(inquiryPage.validationSummary).toBeVisible();
-  test.fail(!isVisible, '[AUTO-03] Missing consent blocks submission but its required-field message is hidden.');
   expect(isVisible).toBe(true);
 });
 
@@ -458,6 +458,7 @@ for (const [fieldName, controlKey] of [
   test(`BUG-04 ${fieldName} feedback uses its natural field identifier`, {
     tag: ['@known-issue', '@regression', '@negative'],
   }, async ({ inquiryPage }) => {
+    test.fail(true, `[BUG-04] Feedback does not identify ${fieldName}.`);
     const control = inquiryPage[controlKey];
     await control.fill('&');
     await expect(control).toHaveValue('&');
@@ -468,9 +469,6 @@ for (const [fieldName, controlKey] of [
     await expect(message).toBeVisible();
     const feedback = await message.innerText();
     const naturalLabel = new RegExp(`\\b${fieldName}\\b`, 'i');
-    const knownLabel = controlKey === 'firstName' ? /^Name\s*\*/i : /^LastName\b/i;
-    test.fail(knownLabel.test(feedback) && /is not an allowed value/i.test(feedback) && !naturalLabel.test(feedback),
-      `[BUG-04] Feedback does not identify ${fieldName}.`);
     expect(feedback).toMatch(naturalLabel);
   });
 }

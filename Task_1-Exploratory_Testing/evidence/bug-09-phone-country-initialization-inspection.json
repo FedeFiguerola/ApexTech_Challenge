@@ -1,0 +1,151 @@
+{
+  "browser": "webkit",
+  "delayedResource": "https://ip2c.org/s",
+  "resourceWasInterceptedBeforeNavigation": true,
+  "lookupRequestObserved": true,
+  "lookupReleasedAfterPhoneEntry": true,
+  "lookupResponseStatus": 200,
+  "lookupCompletedBeforeWidgetWaitReturned": true,
+  "widgetBefore": {
+    "accessibleLocatorCount": 1,
+    "widgetCount": 1,
+    "widgets": [
+      {
+        "tag": "div",
+        "role": "button",
+        "ariaLabel": "Country Code Selector",
+        "ariaHasPopup": "listbox",
+        "ariaExpanded": "false",
+        "ariaDisabled": null,
+        "countryTitle": null,
+        "countryCode": null,
+        "dialCode": null,
+        "pointHits": [
+          {
+            "tag": "span",
+            "classes": [
+              "vti__flag"
+            ],
+            "insideWidget": true
+          },
+          {
+            "tag": "span",
+            "classes": [
+              "vti__selection"
+            ],
+            "insideWidget": true
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "vti__dropdown"
+            ],
+            "insideWidget": true
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "vue-tel-input"
+            ],
+            "insideWidget": false
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "phone-group",
+              "data-hj-allow"
+            ],
+            "insideWidget": false
+          }
+        ],
+        "accessibleSnapshot": "- button \"Country Code Selector\": ▼",
+        "visible": true,
+        "enabled": true,
+        "boundingBox": {
+          "x": 98.140625,
+          "y": 340.09375,
+          "width": 57,
+          "height": 38
+        }
+      }
+    ],
+    "dropdownVisible": false,
+    "optionCount": 0,
+    "visibleOptionCount": 0
+  },
+  "inputBeforeEntry": "",
+  "suppliedValue": "+447700900123",
+  "inputBeforeInitializationCompleted": "+447700900123",
+  "widgetAfter": {
+    "accessibleLocatorCount": 1,
+    "widgetCount": 1,
+    "widgets": [
+      {
+        "tag": "div",
+        "role": "button",
+        "ariaLabel": "Country Code Selector",
+        "ariaHasPopup": "listbox",
+        "ariaExpanded": "false",
+        "ariaDisabled": null,
+        "countryTitle": null,
+        "countryCode": "AR",
+        "dialCode": null,
+        "pointHits": [
+          {
+            "tag": "span",
+            "classes": [
+              "vti__flag",
+              "ar"
+            ],
+            "insideWidget": true
+          },
+          {
+            "tag": "span",
+            "classes": [
+              "vti__selection"
+            ],
+            "insideWidget": true
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "vti__dropdown"
+            ],
+            "insideWidget": true
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "vue-tel-input",
+              "is-invalid"
+            ],
+            "insideWidget": false
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "phone-group",
+              "is-invalid",
+              "data-hj-allow"
+            ],
+            "insideWidget": false
+          }
+        ],
+        "accessibleSnapshot": "- button \"Country Code Selector\": ▼",
+        "visible": true,
+        "enabled": true,
+        "boundingBox": {
+          "x": 98.140625,
+          "y": 340.09375,
+          "width": 57,
+          "height": 38
+        }
+      }
+    ],
+    "dropdownVisible": false,
+    "optionCount": 0,
+    "visibleOptionCount": 0
+  },
+  "inputAfterInitializationCompleted": "+54 7700900123",
+  "inputChangedDuringInitialization": true
+}

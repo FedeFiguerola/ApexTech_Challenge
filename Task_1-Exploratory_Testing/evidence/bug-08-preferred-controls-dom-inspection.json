@@ -1,0 +1,81 @@
+[
+  {
+    "label": "Preferred Time of Day",
+    "role": null,
+    "named": false,
+    "unlabeledGenericTrigger": true,
+    "exposesChoices": false,
+    "openedWithKeyboard": false,
+    "selectedWithKeyboard": false,
+    "keyboardOpenByKey": {
+      "Enter": false,
+      "Space": false,
+      "ArrowDown": false
+    },
+    "dom": "<div class=\"custom-select\" tabindex=\"0\" data-v-6aac934d=\"\"><div class=\"placeholder selected\" data-v-6aac934d=\"\">Select</div><div class=\"items\" style=\"display:none;\" data-v-6aac934d=\"\"><!--[--><div value=\"Morning\" data-v-6aac934d=\"\">Morning</div><div value=\"Afternoon\" data-v-6aac934d=\"\">Afternoon</div><div value=\"Evening\" data-v-6aac934d=\"\">Evening</div><div value=\"I'm Flexible\" data-v-6aac934d=\"\">I'm Flexible</div><!--]--></div></div>",
+    "accessibleSnapshot": "- text: Select ^",
+    "optionSnapshot": "- text: Morning Afternoon Evening I'm Flexible",
+    "pointerOpened": true,
+    "pointerChoice": "Morning",
+    "selectedWithPointer": true,
+    "options": [
+      {
+        "text": "Morning",
+        "role": null,
+        "ariaLabel": null
+      },
+      {
+        "text": "Afternoon",
+        "role": null,
+        "ariaLabel": null
+      },
+      {
+        "text": "Evening",
+        "role": null,
+        "ariaLabel": null
+      },
+      {
+        "text": "I'm Flexible",
+        "role": null,
+        "ariaLabel": null
+      }
+    ]
+  },
+  {
+    "label": "Preferred Days",
+    "role": null,
+    "named": false,
+    "unlabeledGenericTrigger": true,
+    "exposesChoices": false,
+    "openedWithKeyboard": false,
+    "selectedWithKeyboard": false,
+    "keyboardOpenByKey": {
+      "Enter": false,
+      "Space": false,
+      "ArrowDown": false
+    },
+    "dom": "<div class=\"custom-select\" tabindex=\"0\" data-v-6aac934d=\"\"><div class=\"placeholder selected\" data-v-6aac934d=\"\">Select</div><div class=\"items\" style=\"display:none;\" data-v-6aac934d=\"\"><!--[--><div value=\"Monday-Friday\" data-v-6aac934d=\"\">Monday-Friday</div><div value=\"Saturday-Sunday\" data-v-6aac934d=\"\">Saturday-Sunday</div><div value=\"I'm Flexible\" data-v-6aac934d=\"\">I'm Flexible</div><!--]--></div></div>",
+    "accessibleSnapshot": "- text: Select ^",
+    "optionSnapshot": "- text: Monday-Friday Saturday-Sunday I'm Flexible",
+    "pointerOpened": true,
+    "pointerChoice": "Monday-Friday",
+    "selectedWithPointer": true,
+    "options": [
+      {
+        "text": "Monday-Friday",
+        "role": null,
+        "ariaLabel": null
+      },
+      {
+        "text": "Saturday-Sunday",
+        "role": null,
+        "ariaLabel": null
+      },
+      {
+        "text": "I'm Flexible",
+        "role": null,
+        "ariaLabel": null
+      }
+    ]
+  }
+]

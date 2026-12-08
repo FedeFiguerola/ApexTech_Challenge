@@ -87,7 +87,7 @@ npm run test:api:latency
 newman run postman/collection.json -e postman/environment.json
 ```
 
-The exported environment uses the staging origin by default and contains placeholders only. Change `baseUrl` to an approved target when authorized; a non-staging POST also requires the separate `allowProductionWrites` opt-in. API-07 must run by itself for exactly ten iterations and sends GET requests only. It measures method-rejection latency, not successful inquiry-submission performance or system scalability.
+The exported environment uses the staging origin by default and contains placeholders only. Change `baseUrl` to an approved target when authorized; a non-staging POST also requires the separate `allowProductionWrites` opt-in. Every API request now checks its individual response time is numeric and under 2,000 ms. API-07 must run by itself for exactly ten iterations and sends GET requests only; its ten-sample nearest-rank p95 is a separate aggregate check, not a replacement for the per-response assertion. It measures method-rejection latency, not successful inquiry-submission performance or system scalability.
 
 ## CI
 
@@ -97,8 +97,8 @@ The workflow file is included in the repository; a successful GitHub Actions exe
 
 ## Known limitations and next steps
 
-- **Browser access:** The last recorded WebKit run completed with 35 normal passes, 12 expected known-issue failures, and 3 skips; its preflight passed. The Chromium preflight previously received HTTP 403 from CloudFront before the form mounted, so its 50 feature tests were blocked rather than failed. The suite is configured for both browsers, but Chromium behavior remains unverified under that restriction.
-- **Known UI findings:** The exploratory report records four live-form findings. Automated known-issue checks additionally cover selected accessibility, validation, and error-handling behavior. Expected failures are documented separately from unexpected test failures.
+- **Browser access:** The latest full `npm test` run executed 104 test instances. WebKit's preflight passed and all 13 known-issue cases ran as expected failures. Chromium's preflight failed with HTTP 403 before the form mounted, so 51 tests did not run. Chromium behavior remains unverified under this access restriction.
+- **Known UI findings:** The exploratory report records nine findings. There are 13 defined known-issue test instances. These tests use unconditional `test.fail()` declarations, so a passing check is reported as an unexpected pass until it is promoted to a normal regression test.
 - **XSS:** The passive name probes were blocked by client-side validation before reaching an application-controlled rendering surface. Rendered-output XSS protection is therefore unverified, not passed.
 - **API access:** A manual staging HAR captured one successful `POST /submit-form/` response (HTTP 200, JSON with numeric `data.id`). The raw HAR is intentionally excluded from the repository because it may contain session or personal data; the sanitized request/response contract is documented here. No live POST was replayed by the collection. The negative API cases were exercised against a loopback stub; live server-side validation remains unverified. A staging GET received CloudFront HTTP 403, which is an access restriction rather than application evidence.
 - **API-05:** The current collection uses a non-destructive SQL-injection-style Last Name value and checks for internal database-error or stack-trace leakage. This black-box check does not prove SQL-injection immunity.
